@@ -268,6 +268,18 @@ h3{font-weight:500}
 .sort-dropdown li.selected{color:#d4a84b}
 .sort-wrap{position:relative;display:inline-block}
 
+/* ── BUSCADOR DENTRO DEL BARRIO ── */
+.busqueda-inmuebles-wrap{flex:1;min-width:0;text-align:left}
+.busqueda-inmuebles{
+  width:100%;box-sizing:border-box;height:32px;padding:0 12px 0 34px;
+  background:rgba(8,6,3,0.55) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a0a0a0' stroke-width='2' stroke-linecap='round'><circle cx='11' cy='11' r='8'/><line x1='21' y1='21' x2='16.65' y2='16.65'/></svg>") no-repeat 12px center;
+  border:1px solid rgba(200,200,200,0.18);border-radius:14px;
+  color:#e0e0e0;font-family:Outfit,sans-serif;font-size:12.5px;font-weight:400;
+  outline:none;transition:border-color .15s,background-color .15s;
+}
+.busqueda-inmuebles::placeholder{color:#8a8a8a}
+.busqueda-inmuebles:focus{border-color:#d4a84b;background-color:rgba(255,255,255,.05)}
+
 
 /* ══ CARRUSEL ══════════════════════════════════ */
 .carrusel-wrapper{width:100%;user-select:none}
@@ -743,6 +755,27 @@ function cargarInfoBarrioJSONP(barrioName) {
             return s;
         }
 
+        function normalizarBusqueda(s) {
+            return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+        }
+
+        // true si TODAS las palabras buscadas aparecen en algún dato textual del inmueble
+        function inmuebleCoincideBusqueda(item, query) {
+            const palabras = normalizarBusqueda(query).split(' ').filter(Boolean);
+            if (!palabras.length) return true;
+            const partes = [];
+            Object.keys(item || {}).forEach(function (k) {
+                if (k === 'Imagenes' || k === 'Image') return;
+                const v = item[k];
+                if (typeof v === 'string' || typeof v === 'number') {
+                    const sv = String(v);
+                    if (!/^https?:/i.test(sv)) partes.push(sv);
+                }
+            });
+            const texto = normalizarBusqueda(partes.join(' '));
+            return palabras.every(function (p) { return texto.indexOf(p) !== -1; });
+        }
+
         function formatInteger(num) {
             if (num == null || isNaN(num)) return '';
             return String(Math.round(Number(num)));
@@ -893,6 +926,9 @@ function cargarInfoBarrioJSONP(barrioName) {
                 attachVerMasListenersMinimal();
                 // Enganchar click para abrir modal
                 attachCardClickListenersMinimal(pageItems);
+                if (!pageItems.length) {
+                    grid.innerHTML = '<p style="grid-column:1/-1; text-align:center; color:#999; font-size:13px; padding:20px 0;">No se encontraron inmuebles con esa búsqueda.</p>';
+                }
                 // Scroll solo al cambiar página
                 if (shouldScroll) {
                     const anchor = document.getElementById('scroll-anchor');
@@ -958,6 +994,9 @@ function cargarInfoBarrioJSONP(barrioName) {
                     grid.innerHTML += generarCardInmuebleHTML(item, idx);
                 });
                 attachCardClickListeners(pageItems);
+                if (!pageItems.length) {
+                    grid.innerHTML = '<p style="grid-column:1/-1; text-align:center; color:#999; font-size:13px; padding:20px 0;">No se encontraron inmuebles con esa búsqueda.</p>';
+                }
                 // 3) Solo hacer scroll al inicio del grid cuando shouldScroll===true
                 if (shouldScroll) {
                     // Usamos grid.scrollIntoView, o si prefieres, desplazar el contenedor panel:
@@ -1103,7 +1142,8 @@ function cargarInfoBarrioJSONP(barrioName) {
                         htmlPanel += `</div></div>`; // cierra filtros-tipos-mobile y seccion-filtros-mobile
                         htmlPanel += `<div id="scroll-anchor" style="height:1px; scroll-margin-top:50px;"></div>`;;
                         // Contenedor para grid y paginación
-                        htmlPanel += `<div id="ordenamiento-container" style="margin-bottom:13px; margin-top: 13px; text-align:right;">
+                        htmlPanel += `<div id="ordenamiento-container" style="margin-bottom:13px; margin-top: 13px; display:flex; align-items:center; gap:8px; justify-content:space-between;">
+     <div class="busqueda-inmuebles-wrap"><input type="search" id="busqueda-inmuebles-mob" class="busqueda-inmuebles" placeholder="Buscar en este barrio..." autocomplete="off" /></div>
      <div class="sort-wrap">
     <button class="sort-toggle-btn" id="sortToggleMob">Ordenar por <span class="arrow">▾</span></button>
     <ul class="sort-dropdown" id="sortDropdownMob">
@@ -1202,6 +1242,25 @@ function cargarInfoBarrioJSONP(barrioName) {
                     }
 
                     // Render inicial
+                    // Buscador dentro del barrio (móvil): combina tipo activo + texto + orden
+                    const aplicarFiltrosMob = () => {
+                        const act = panelElem.querySelector('.btn-filtro-tipo-mobile.active');
+                        const tipoSel = act ? act.getAttribute('data-tipo') : 'all';
+                        const inp = panelElem.querySelector('#busqueda-inmuebles-mob');
+                        const q = inp ? inp.value : '';
+                        const lista = inmuebles.filter(item =>
+                            (tipoSel === 'all' || item.TipoDeInmueble === tipoSel) && inmuebleCoincideBusqueda(item, q));
+                        return aplicarOrdenamientoMob(lista);
+                    };
+                    const busquedaMob = panelElem.querySelector('#busqueda-inmuebles-mob');
+                    if (busquedaMob) {
+                        busquedaMob.addEventListener('input', function () {
+                            filteredList = aplicarFiltrosMob();
+                            currentPage = 1;
+                            renderMobilePage(false);
+                        });
+                    }
+
                     if (window.innerWidth <= 768) renderMobilePage(false);
                     else renderDesktopPage(false);
                     // === FIN: Asociar listener === 🟢
@@ -1240,6 +1299,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                                 } else {
                                     filteredList = inmuebles.filter(item => item.TipoDeInmueble === tipoSel);
                                 }
+                                filteredList = aplicarFiltrosMob();
                                 currentPage = 1;
                                 renderMobilePage();
 
@@ -1259,7 +1319,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                     panelLateral.style.overflow = '';
 
                     // Variables paginación escritorio
-                    let currentPageDesk = 1;
+                    currentPageDesk = 1;
                     const pageSizeDesk = 12;
                     
                     // Aplicar ordenamiento inicial
@@ -1300,7 +1360,8 @@ function cargarInfoBarrioJSONP(barrioName) {
 
                     // Lista paginada escritorio
                     htmlDesk += `<section id="seccion-inmuebles">
-                    <div id="ordenamiento-container" style="margin-bottom:16px; text-align:right;">
+                    <div id="ordenamiento-container" style="margin-bottom:16px; display:flex; align-items:center; gap:10px; justify-content:space-between;">
+     <div class="busqueda-inmuebles-wrap"><input type="search" id="busqueda-inmuebles-desk" class="busqueda-inmuebles" placeholder="Buscar en este barrio..." autocomplete="off" /></div>
      <div class="sort-wrap">
     <button class="sort-toggle-btn" id="sortToggleDesk">Ordenar por <span class="arrow">▾</span></button>
     <ul class="sort-dropdown" id="sortDropdownDesk">
@@ -1348,6 +1409,25 @@ function cargarInfoBarrioJSONP(barrioName) {
                             });
                         }
 
+                    // Buscador dentro del barrio (escritorio): combina tipo activo + texto + orden
+                    const aplicarFiltrosDesk = () => {
+                        const act = panelElem.querySelector('.btn-filtro-tipo.active');
+                        const tipoSel = act ? act.getAttribute('data-tipo') : 'all';
+                        const inp = panelElem.querySelector('#busqueda-inmuebles-desk');
+                        const q = inp ? inp.value : '';
+                        const lista = inmuebles.filter(item =>
+                            (tipoSel === 'all' || (item.TipoDeInmueble || '').trim() === tipoSel.trim()) && inmuebleCoincideBusqueda(item, q));
+                        return aplicarOrdenamientoDesk(lista);
+                    };
+                    const busquedaDesk = panelElem.querySelector('#busqueda-inmuebles-desk');
+                    if (busquedaDesk) {
+                        busquedaDesk.addEventListener('input', function () {
+                            filteredListDesk = aplicarFiltrosDesk();
+                            currentPageDesk = 1;
+                            renderDesktopPage(false);
+                        });
+                    }
+
                     // Función para renderizar página escritorio
                     
 
@@ -1372,7 +1452,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                             } else {
                                 filteredListDesk = inmuebles.filter(item => (item.TipoDeInmueble || '').trim() === tipoSel.trim());
                             }
-                            aplicarOrdenamientoDesk(filteredListDesk);
+                            filteredListDesk = aplicarFiltrosDesk();
                             currentPageDesk = 1;
                             renderDesktopPage(true); // true: sí hace scroll al cambiar filtro
                         });
