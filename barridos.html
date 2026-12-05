@@ -360,7 +360,10 @@ async function seedMap(){
 /* ===== Casas del Google Sheet (capa de solo lectura) =====
    Lee la acción getData ya existente del Apps Script del catálogo.
    Toda casa publicada con Latitud y Longitud aparece como punto. */
-const SHEET_URL='https://script.google.com/macros/s/AKfycbxki98uXR_fXbFCPynfzvQN5ibiwQY23zKpLkLKTL7A26GlipdC20oQTKOrUwAMeIJ2gw/exec?action=getData';
+const SHEET_BASE='https://script.google.com/macros/s/AKfycbxki98uXR_fXbFCPynfzvQN5ibiwQY23zKpLkLKTL7A26GlipdC20oQTKOrUwAMeIJ2gw/exec';
+async function fetchCasas(){const j=a=>fetch(SHEET_BASE+'?action='+a+'&t='+Date.now()).then(r=>r.json());
+ try{const d=await j('getMapPoints');if(Array.isArray(d))return d}catch(_){}
+ const d=await j('getData');if(!Array.isArray(d))throw 0;fetchCasas.fb=1;return d}
 const casas=L.layerGroup().addTo(map);LC.addOverlay(casas,'🏠 Casas del Sheet');
 const num=v=>{const n=parseFloat(String(v??'').trim().replace(',','.'));return isNaN(n)?null:n};
 function coords(p){let a=num(p['Latitud']),o=num(p['Longitud']);if(a===null||o===null||(!a&&!o))return null;if(Math.abs(a)>90&&Math.abs(o)<=90)[a,o]=[o,a];if(Math.abs(a)>90||Math.abs(o)>180)return null;return[a,o]}
@@ -368,7 +371,7 @@ function casaPop(p,c){const img=String(p['Imagenes']||'').split('|').find(u=>/^h
  const rows=[['Tipo','Tipo de inmueble'],['Barrio','Barrio'],['Contrato','Contrato'],['Hab.','Habitaciones'],['Baños','Baños'],['Garaje','Garaje'],['Área','Área Construida']].filter(r=>p[r[1]]).map(r=>`<div><span style="color:#64748b">${r[0]}:</span> ${g(r[1])}</div>`).join('');
  return `<div style="min-width:200px;max-width:240px">${img?`<img referrerpolicy="no-referrer" src="${e(img.replace(/=w\d+$/,'=w400'))}" style="width:100%;height:130px;object-fit:cover;border-radius:10px;margin-bottom:6px" onerror="this.remove()">`:''}<b>${g('Nombre')||'Casa '+g('Código')}</b><div style="color:#16a34a;font-weight:700">${g('Precio')}</div><div class="m">Cód. ${g('Código')}</div>${rows}<a href="https://www.google.com/maps?q=${c[0]},${c[1]}" target="_blank" rel="noopener">📍 Abrir en Google Maps</a></div>`}
 async function loadCasas(manual){
- try{const r=await fetch(SHEET_URL+'&t='+Date.now()),d=await r.json();if(!Array.isArray(d))throw 0;
+ try{const d=await fetchCasas();
   casas.clearLayers();let n=0;
   for(const p of d){const c=coords(p);if(!c)continue;n++;
    L.marker(c,{icon:L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#f59e0b;border:2px solid #fff;box-shadow:0 2px 6px #0007;display:flex;align-items:center;justify-content:center"><span style="transform:rotate(45deg);font-size:13px">🏠</span></div>',iconSize:[26,26],iconAnchor:[13,26],popupAnchor:[0,-24]})}).bindTooltip(String(p['Nombre']||p['Código']||'')).bindPopup(casaPop(p,c)).addTo(casas)}
