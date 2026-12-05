@@ -50,6 +50,12 @@ details{margin-bottom:10px}summary{cursor:pointer;font-weight:600;color:var(--pd
 .box label{margin:6px 0}
 #toast,#bar{position:fixed;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 14px;border-radius:12px;z-index:3000;display:flex;gap:8px;align-items:center}
 #toast{bottom:14px}#bar{top:64px}#warn{background:#fef3c7;padding:6px 10px;font-size:13px}
+.pinw{overflow:visible!important;background:none;border:0}
+.pin{display:flex;align-items:center;gap:4px;white-space:nowrap;width:max-content}
+.pin img{width:26px;height:26px;flex:none;background:#000;border:1px solid #fff;border-radius:4px;box-shadow:0 1px 4px #0008}
+.pin span{font:600 12px/1.2 system-ui,sans-serif;color:#111;background:#fffffff0;padding:2px 6px;border-radius:4px;box-shadow:0 1px 3px #0006}
+.selpin img{outline:3px solid #f59e0b}
+.nolbl .pin span{display:none}
 </style></head><body>
 <div id="app">
 <header><a href="index.html" title="Volver al inicio" style="color:#fff;text-decoration:none;background:#ffffff26;padding:8px 10px;border-radius:10px;font-size:14px">←<span class="lbl"> Inicio</span></a><b>🗺️ Mapa de Barridos</b><span id="st"></span>
@@ -163,6 +169,9 @@ const map=L.map('map').setView([2.93,-75.28],12);
 const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
 const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri'});
 const LC=L.control.layers({'Mapa':osm,'Satélite':sat}).addTo(map);
+const PIN_LOGO='favicon.png';
+const pinIcon=t=>L.divIcon({className:'pinw',html:`<div class="pin"><img src="${PIN_LOGO}" alt=""><span>${eh(t)}</span></div>`,iconSize:[26,26],iconAnchor:[13,13]});
+const lblZoom=()=>map.getContainer().classList.toggle('nolbl',map.getZoom()<15);map.on('zoomend',lblZoom);lblZoom();
 function imgErr(im){const s=+(im.dataset.s||0),u=im.getAttribute('src');im.dataset.s=s+1;
  if(s===0){im.removeAttribute('referrerpolicy');im.src=u}
  else if(s===1&&u.includes('?'))im.src=u.split('?')[0];
@@ -185,12 +194,12 @@ function fillFilter(){const s=$('#fl'),cur=s.value||'all',act=S.items.filter(i=>
 function visible(){const f=$('#fl').value,q=$('#q').value.toLowerCase();return S.items.filter(i=>!dupOld(i)&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
 function render(){fillFilter();grp.clearLayers();LY={};const v=visible();
  for(const it of v){const g=it.geom;let l;
-  if(g.t==='Point')l=L.circleMarker(ll(g.c),{radius:7,color:'#fff',weight:1.5,fillColor:fcol(it),fillOpacity:.95});
+  if(g.t==='Point')l=L.marker(ll(g.c),{icon:pinIcon(it.name||'(sin nombre)')});
   else if(g.t==='LineString')l=L.polyline(g.c.map(ll),{color:scol(it),weight:3});
   else l=L.polygon(g.c.map(r=>r.map(ll)),{color:scol(it),weight:2,fillOpacity:.2});
   l.on('click',x=>{if(mode){map.fire('click',x);return}L.DomEvent.stopPropagation(x);select(it.id)});
-  l.bindTooltip(it.name||'(sin nombre)');grp.addLayer(l);LY[it.id]=l}
- if(sel&&LY[sel]){const l=LY[sel];if(get(sel).geom.t==='Point')l.setStyle({radius:11,color:'#000',weight:3});else l.setStyle({weight:6});l.bringToFront()}
+  if(g.t!=='Point')l.bindTooltip(it.name||'(sin nombre)');grp.addLayer(l);LY[it.id]=l}
+ if(sel&&LY[sel]){const l=LY[sel];if(get(sel).geom.t==='Point'){l.setZIndexOffset(2000);if(l._icon)l._icon.classList.add('selpin')}else{l.setStyle({weight:6});l.bringToFront()}}
  $('#cnt').textContent=v.length+' elementos';
  $('#ul').innerHTML=v.slice(0,300).map(i=>`<div class="it" data-id="${i.id}"><span class="dot" style="background:${fcol(i)}"></span><div><b>${H(i.name||'(sin nombre)')}</b><small>${H(lbl(i))} · ${TN[i.geom.t]} ${H(sm(i))}</small></div></div>`).join('')+(v.length>300?`<p class="m">Mostrando 300 de ${v.length}. Usa la búsqueda.</p>`:'')}
 function fit(){const a=Object.values(LY);if(!a.length)return;const b=L.featureGroup(a).getBounds();if(b.isValid())map.fitBounds(b,{padding:[30,30]})}
@@ -381,7 +390,7 @@ async function loadCasas(manual){
    for(const i of S.items)if(!i.deleted&&(i.layer==='Importados'||i.layer==='Editados')&&i.name){const k=codeOf(i.name);if(cm[k])cm[k].push(i.name)}
    CM=cm;casas.clearLayers();let n=0;
   for(const p of d){const c=coords(p);if(!c)continue;n++;
-   L.marker(c,{icon:L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#f59e0b;border:2px solid #fff;box-shadow:0 2px 6px #0007;display:flex;align-items:center;justify-content:center"><span style="transform:rotate(45deg);font-size:13px">🏠</span></div>',iconSize:[26,26],iconAnchor:[13,26],popupAnchor:[0,-24]})}).bindTooltip([String(p['Nombre']||p['Código']||'')].concat(CM[ck(p)]||[]).join(' · ')).bindPopup(casaPop(p,c)).addTo(casas)}
+   L.marker(c,{icon:pinIcon([String(p['Nombre']||p['Código']||'')].concat(CM[ck(p)]||[]).join(' · ')),zIndexOffset:500}).bindPopup(casaPop(p,c)).addTo(casas)}
   if(!sel)render();
    if(manual)toast('Casas del Sheet: '+n+' con coordenadas (de '+d.length+' publicadas)')}
  catch(_){if(manual)toast('No se pudieron cargar las casas del Sheet')}}
