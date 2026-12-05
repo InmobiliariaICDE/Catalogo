@@ -55,6 +55,8 @@ details{margin-bottom:10px}summary{cursor:pointer;font-weight:600;color:var(--pd
 .pin img{width:26px;height:26px;flex:none;background:#000;border:1px solid #fff;border-radius:4px;box-shadow:0 1px 4px #0008}
 .pin span{font:600 12px/1.2 system-ui,sans-serif;color:#111;background:none;padding:0 1px;-webkit-text-stroke:2.5px #fff;paint-order:stroke fill;text-shadow:0 0 1px #fff}
 .selpin img{outline:3px solid #f59e0b}
+.oldpin{background:none;border:0}.oldpin img{width:24px;height:24px;display:block;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px #0008)}
+.oldpin.selpin img{outline:none;filter:drop-shadow(0 0 3px #f59e0b) drop-shadow(0 0 3px #f59e0b)}
 .pin span.hl{display:none}
 </style></head><body>
 <div id="app">
@@ -170,6 +172,8 @@ const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:
 const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri'});
 const LC=L.control.layers({'Mapa':osm,'Satélite':sat}).addTo(map);
 const PIN_LOGO='favicon.png';
+const LOGO_SVG='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 610 610"><polygon fill="#99681b" points="270,0 342,0 610,540 150,540 185,467 500,467"/><polygon fill="#f4e526" points="270,0 500,467 430,467 305,215 270,145 35,608 2,538"/><polygon fill="#f5a33c" points="270,145 305,215 185,467 150,540 610,540 575,608 35,608"/></svg>');
+const oldIcon=()=>L.divIcon({className:'oldpin',html:`<img src="${LOGO_SVG}" alt="">`,iconSize:[24,24],iconAnchor:[12,12]});
 const pinIcon=t=>L.divIcon({className:'pinw',html:`<div class="pin"><img src="${PIN_LOGO}" alt=""><span>${eh(t)}</span></div>`,iconSize:[26,26],iconAnchor:[13,13]});
 /* Etiquetas progresivas: se muestran solo si no chocan con otra etiqueta o logo ya mostrado; al acercar el zoom van apareciendo más */
 function placeLabels(){const z=map.getZoom(),all=[];casas.eachLayer(l=>all.push(l));grp.eachLayer(l=>{if(l.getLatLng)all.push(l)});
@@ -202,11 +206,11 @@ function fillFilter(){const s=$('#fl'),cur=s.value||'all',act=S.items.filter(i=>
 function visible(){const f=$('#fl').value,q=$('#q').value.toLowerCase();return S.items.filter(i=>!dupOld(i)&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
 function render(){fillFilter();grp.clearLayers();LY={};const v=visible();
  for(const it of v){const g=it.geom;let l;
-  if(g.t==='Point')l=L.marker(ll(g.c),{icon:pinIcon(it.name||'(sin nombre)')});
+  if(g.t==='Point')l=L.marker(ll(g.c),{icon:oldIcon()});
   else if(g.t==='LineString')l=L.polyline(g.c.map(ll),{color:scol(it),weight:3});
   else l=L.polygon(g.c.map(r=>r.map(ll)),{color:scol(it),weight:2,fillOpacity:.2});
   l.on('click',x=>{if(mode){map.fire('click',x);return}L.DomEvent.stopPropagation(x);select(it.id)});
-  if(g.t!=='Point')l.bindTooltip(it.name||'(sin nombre)');grp.addLayer(l);LY[it.id]=l}
+  l.bindTooltip(it.name||'(sin nombre)');grp.addLayer(l);LY[it.id]=l}
  if(sel&&LY[sel]){const l=LY[sel];if(get(sel).geom.t==='Point'){l.setZIndexOffset(2000);if(l._icon)l._icon.classList.add('selpin')}else{l.setStyle({weight:6});l.bringToFront()}}
  $('#cnt').textContent=v.length+' elementos';placeLabels();
  $('#ul').innerHTML=v.slice(0,300).map(i=>`<div class="it" data-id="${i.id}"><span class="dot" style="background:${fcol(i)}"></span><div><b>${H(i.name||'(sin nombre)')}</b><small>${H(lbl(i))} · ${TN[i.geom.t]} ${H(sm(i))}</small></div></div>`).join('')+(v.length>300?`<p class="m">Mostrando 300 de ${v.length}. Usa la búsqueda.</p>`:'')}
