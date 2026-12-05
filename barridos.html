@@ -58,6 +58,8 @@ details{margin-bottom:10px}summary{cursor:pointer;font-weight:600;color:var(--pd
 .oldpin{background:none;border:0}.oldpin img{width:24px;height:24px;display:block;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px #0008)}
 .oldpin.selpin img{outline:none;filter:drop-shadow(0 0 3px #f59e0b) drop-shadow(0 0 3px #f59e0b)}
 .pin span.hl{display:none}
+.pin img.bg{width:26px;height:26px;background:#000;border:1px solid #fff;border-radius:4px;box-shadow:0 1px 4px #0008;filter:none}
+.selpin img.bg{outline:3px solid #f59e0b}
 </style></head><body>
 <div id="app">
 <header><a href="index.html" title="Volver al inicio" style="color:#fff;text-decoration:none;background:#ffffff26;padding:8px 10px;border-radius:10px;font-size:14px">←<span class="lbl"> Inicio</span></a><b>🗺️ Mapa de Barridos</b><span id="st"></span>
@@ -174,7 +176,7 @@ const LC=L.control.layers({'Mapa':osm,'Satélite':sat}).addTo(map);
 const PIN_LOGO='favicon.png';
 const LOGO_SVG='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 610 610"><polygon fill="#99681b" points="270,0 342,0 610,540 150,540 185,467 500,467"/><polygon fill="#f4e526" points="270,0 500,467 430,467 305,215 270,145 35,608 2,538"/><polygon fill="#f5a33c" points="270,145 305,215 185,467 150,540 610,540 575,608 35,608"/></svg>');
 const oldIcon=()=>L.divIcon({className:'oldpin',html:`<img src="${LOGO_SVG}" alt="">`,iconSize:[24,24],iconAnchor:[12,12]});
-const pinIcon=t=>L.divIcon({className:'pinw',html:`<div class="pin"><img src="${LOGO_SVG}" alt=""><span>${eh(t)}</span></div>`,iconSize:[24,24],iconAnchor:[12,12]});
+const pinIcon=(t,bg)=>L.divIcon({className:'pinw',html:`<div class="pin"><img ${bg?`class="bg" src="${PIN_LOGO}"`:`src="${LOGO_SVG}"`} alt=""><span>${eh(t)}</span></div>`,iconSize:[24,24],iconAnchor:[12,12]});
 /* Etiquetas progresivas: se muestran solo si no chocan con otra etiqueta o logo ya mostrado; al acercar el zoom van apareciendo más */
 function placeLabels(){const z=map.getZoom(),all=[];casas.eachLayer(l=>all.push(l));grp.eachLayer(l=>{if(l.getLatLng)all.push(l)});
  const placed=[],hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1],sz=map.getSize(),pts=[];
@@ -404,7 +406,7 @@ async function loadCasas(manual){
    for(const i of S.items)if(!i.deleted&&(i.layer==='Importados'||i.layer==='Editados')&&i.name){const k=codeOf(i.name);if(cm[k])cm[k].push(i.name)}
    CM=cm;casas.clearLayers();let n=0;
   for(const p of d){const c=coords(p);if(!c)continue;n++;
-   L.marker(c,{icon:pinIcon(fmtName(p)),zIndexOffset:500}).bindTooltip([fmtName(p)].concat(CM[ck(p)]||[]).join(' · ')).bindPopup(casaPop(p,c)).addTo(casas)}
+   L.marker(c,{icon:pinIcon(fmtName(p),1),zIndexOffset:500}).bindTooltip([...new Set([fmtName(p)].concat(CM[ck(p)]||[]))].join(' · ')).bindPopup(casaPop(p,c)).addTo(casas)}
   if(!sel)render();else placeLabels();
    if(manual)toast('Casas del Sheet: '+n+' con coordenadas (de '+d.length+' publicadas)')}
  catch(_){if(manual)toast('No se pudieron cargar las casas del Sheet')}}
