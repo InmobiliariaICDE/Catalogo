@@ -52,9 +52,9 @@ details{margin-bottom:10px}summary{cursor:pointer;font-weight:600;color:var(--pd
 #toast{bottom:14px}#bar{top:64px}#warn{background:#fef3c7;padding:6px 10px;font-size:13px}
 .pinw{overflow:visible!important;background:none;border:0}
 .pin{display:flex;align-items:center;gap:4px;white-space:nowrap;width:max-content}
-.pin img{width:26px;height:26px;flex:none;background:#000;border:1px solid #fff;border-radius:4px;box-shadow:0 1px 4px #0008}
+.pin img{width:24px;height:24px;flex:none;display:block;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px #0008)}
 .pin span{font:600 12px/1.2 system-ui,sans-serif;color:#111;background:none;padding:0 1px;-webkit-text-stroke:2.5px #fff;paint-order:stroke fill;text-shadow:0 0 1px #fff}
-.selpin img{outline:3px solid #f59e0b}
+.selpin img{filter:drop-shadow(0 0 3px #f59e0b) drop-shadow(0 0 3px #f59e0b)}
 .oldpin{background:none;border:0}.oldpin img{width:24px;height:24px;display:block;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px #0008)}
 .oldpin.selpin img{outline:none;filter:drop-shadow(0 0 3px #f59e0b) drop-shadow(0 0 3px #f59e0b)}
 .pin span.hl{display:none}
@@ -174,13 +174,13 @@ const LC=L.control.layers({'Mapa':osm,'Satélite':sat}).addTo(map);
 const PIN_LOGO='favicon.png';
 const LOGO_SVG='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 610 610"><polygon fill="#99681b" points="270,0 342,0 610,540 150,540 185,467 500,467"/><polygon fill="#f4e526" points="270,0 500,467 430,467 305,215 270,145 35,608 2,538"/><polygon fill="#f5a33c" points="270,145 305,215 185,467 150,540 610,540 575,608 35,608"/></svg>');
 const oldIcon=()=>L.divIcon({className:'oldpin',html:`<img src="${LOGO_SVG}" alt="">`,iconSize:[24,24],iconAnchor:[12,12]});
-const pinIcon=t=>L.divIcon({className:'pinw',html:`<div class="pin"><img src="${PIN_LOGO}" alt=""><span>${eh(t)}</span></div>`,iconSize:[26,26],iconAnchor:[13,13]});
+const pinIcon=t=>L.divIcon({className:'pinw',html:`<div class="pin"><img src="${LOGO_SVG}" alt=""><span>${eh(t)}</span></div>`,iconSize:[24,24],iconAnchor:[12,12]});
 /* Etiquetas progresivas: se muestran solo si no chocan con otra etiqueta o logo ya mostrado; al acercar el zoom van apareciendo más */
 function placeLabels(){const z=map.getZoom(),all=[];casas.eachLayer(l=>all.push(l));grp.eachLayer(l=>{if(l.getLatLng)all.push(l)});
  const placed=[],hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1],sz=map.getSize(),pts=[];
  for(const l of all){const el=l._icon;if(!el)continue;const sp=el.querySelector('span');if(!sp)continue;const p=map.latLngToContainerPoint(l.getLatLng());pts.push({sp,p,l,w:sp.textContent.length*6.6+8})}
  pts.forEach(o=>placed.push([o.p.x-13,o.p.y-13,o.p.x+13,o.p.y+13]));
- let k=0;for(const o of pts){const {sp,p,w}=o;let ok=z>=17&&p.x>-50&&p.y>-20&&p.x<sz.x+50&&p.y<sz.y+20;
+ let k=0;for(const o of pts){const {sp,p,w}=o;let ok=z>=map.getMaxZoom()&&p.x>-50&&p.y>-20&&p.x<sz.x+50&&p.y<sz.y+20;
   if(ok){const b=[p.x+17,p.y-9,p.x+17+w,p.y+9];for(let j=pts.length;j<placed.length;j++)if(hit(b,placed[j])){ok=false;break}if(ok)placed.push(b)}
   sp.classList.toggle('hl',!ok)}}
 map.on('zoomend moveend',placeLabels);
@@ -206,7 +206,7 @@ function fillFilter(){const s=$('#fl'),cur=s.value||'all',act=S.items.filter(i=>
 function visible(){const f=$('#fl').value,q=$('#q').value.toLowerCase();return S.items.filter(i=>!dupOld(i)&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
 function render(){fillFilter();grp.clearLayers();LY={};const v=visible();
  for(const it of v){const g=it.geom;let l;
-  if(g.t==='Point')l=L.marker(ll(g.c),{icon:oldIcon()});
+  if(g.t==='Point')l=L.marker(ll(g.c),{icon:pinIcon(it.name||'(sin nombre)')});
   else if(g.t==='LineString')l=L.polyline(g.c.map(ll),{color:scol(it),weight:3});
   else l=L.polygon(g.c.map(r=>r.map(ll)),{color:scol(it),weight:2,fillOpacity:.2});
   l.on('click',x=>{if(mode){map.fire('click',x);return}L.DomEvent.stopPropagation(x);select(it.id)});
@@ -404,7 +404,7 @@ async function loadCasas(manual){
    for(const i of S.items)if(!i.deleted&&(i.layer==='Importados'||i.layer==='Editados')&&i.name){const k=codeOf(i.name);if(cm[k])cm[k].push(i.name)}
    CM=cm;casas.clearLayers();let n=0;
   for(const p of d){const c=coords(p);if(!c)continue;n++;
-   L.marker(c,{icon:pinIcon(fmtName(p)),zIndexOffset:500}).bindPopup(casaPop(p,c)).addTo(casas)}
+   L.marker(c,{icon:pinIcon(fmtName(p)),zIndexOffset:500}).bindTooltip([fmtName(p)].concat(CM[ck(p)]||[]).join(' · ')).bindPopup(casaPop(p,c)).addTo(casas)}
   if(!sel)render();else placeLabels();
    if(manual)toast('Casas del Sheet: '+n+' con coordenadas (de '+d.length+' publicadas)')}
  catch(_){if(manual)toast('No se pudieron cargar las casas del Sheet')}}
