@@ -182,7 +182,7 @@ function fillFilter(){const s=$('#fl'),cur=s.value||'all',act=S.items.filter(i=>
  const days=Object.keys(c).filter(isDay).sort().reverse(),tr=S.items.length-act.length;
  s.innerHTML=`<option value="all">Todas las capas (${act.length})</option>`+(c.Importados?`<option value="Importados">Importados (${c.Importados})</option>`:'')+(c.Editados?`<option value="Editados">✏️ Editados (${c.Editados})</option>`:'')+days.map(d=>`<option value="${d}">📅 ${d}${d===bogDate()?' (hoy)':''} (${c[d]})</option>`).join('')+(tr?`<option value="__trash">🗑 Papelera (${tr})</option>`:'');
  s.value=[...s.options].some(o=>o.value===cur)?cur:'all'}
-function visible(){const f=$('#fl').value,q=$('#q').value.toLowerCase();return S.items.filter(i=>(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
+function visible(){const f=$('#fl').value,q=$('#q').value.toLowerCase();return S.items.filter(i=>!dupOld(i)&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
 function render(){fillFilter();grp.clearLayers();LY={};const v=visible();
  for(const it of v){const g=it.geom;let l;
   if(g.t==='Point')l=L.circleMarker(ll(g.c),{radius:7,color:'#fff',weight:1.5,fillColor:fcol(it),fillOpacity:.95});
@@ -365,17 +365,25 @@ async function fetchCasas(){const j=a=>fetch(SHEET_BASE+'?action='+a+'&t='+Date.
  try{const d=await j('getMapPoints');if(Array.isArray(d))return d}catch(_){}
  const d=await j('getData');if(!Array.isArray(d))throw 0;fetchCasas.fb=1;return d}
 const casas=L.layerGroup().addTo(map);LC.addOverlay(casas,'🏠 Casas del Sheet');
+/* Puntos antiguos (nombre tipo "755-✅$700mlls") cuyo código ya está en la matriz: se ocultan (no se borran) y su nombre se muestra en el pin de la matriz */
+let CM={};
+const codeOf=s=>{const m=String(s||'').match(/^\s*(\d+)/);return m?m[1]:''};
+const dupOld=i=>(i.layer==='Importados'||i.layer==='Editados')&&!!CM[codeOf(i.name)];
 const num=v=>{const n=parseFloat(String(v??'').trim().replace(',','.'));return isNaN(n)?null:n};
 function coords(p){let a=num(p['Latitud']),o=num(p['Longitud']);if(a===null||o===null||(!a&&!o))return null;if(Math.abs(a)>90&&Math.abs(o)<=90)[a,o]=[o,a];if(Math.abs(a)>90||Math.abs(o)>180)return null;return[a,o]}
-function casaPop(p,c){const img=String(p['Imagenes']||'').split('|').find(u=>/^https?:/.test(u));const g=k=>H(p[k]||'');
+const ck=p=>{const s=String(p['Código']||'').trim();return s.replace(/\D/g,'')||s};
+function casaPop(p,c){const old=(CM[ck(p)]||[]).join(' · ');const img=String(p['Imagenes']||'').split('|').find(u=>/^https?:/.test(u));const g=k=>H(p[k]||'');
  const rows=[['Tipo','Tipo de inmueble'],['Barrio','Barrio'],['Contrato','Contrato'],['Hab.','Habitaciones'],['Baños','Baños'],['Garaje','Garaje'],['Área','Área Construida']].filter(r=>p[r[1]]).map(r=>`<div><span style="color:#64748b">${r[0]}:</span> ${g(r[1])}</div>`).join('');
- return `<div style="min-width:200px;max-width:240px">${img?`<img referrerpolicy="no-referrer" src="${e(img.replace(/=w\d+$/,'=w400'))}" style="width:100%;height:130px;object-fit:cover;border-radius:10px;margin-bottom:6px" onerror="this.remove()">`:''}<b>${g('Nombre')||'Casa '+g('Código')}</b><div style="color:#16a34a;font-weight:700">${g('Precio')}</div><div class="m">Cód. ${g('Código')}</div>${rows}<a href="https://www.google.com/maps?q=${c[0]},${c[1]}" target="_blank" rel="noopener">📍 Abrir en Google Maps</a></div>`}
+ return `<div style="min-width:200px;max-width:240px">${img?`<img referrerpolicy="no-referrer" src="${e(img.replace(/=w\d+$/,'=w400'))}" style="width:100%;height:130px;object-fit:cover;border-radius:10px;margin-bottom:6px" onerror="this.remove()">`:''}<b>${g('Nombre')||'Casa '+g('Código')}</b>${old?`<div class="m">Anterior: ${H(old)}</div>`:''}<div style="color:#16a34a;font-weight:700">${g('Precio')}</div><div class="m">Cód. ${g('Código')}</div>${rows}<a href="https://www.google.com/maps?q=${c[0]},${c[1]}" target="_blank" rel="noopener">📍 Abrir en Google Maps</a></div>`}
 async function loadCasas(manual){
  try{const d=await fetchCasas();
-  casas.clearLayers();let n=0;
+  const cm={};for(const p of d){if(coords(p)&&ck(p))cm[ck(p)]=[]}
+   for(const i of S.items)if(!i.deleted&&(i.layer==='Importados'||i.layer==='Editados')&&i.name){const k=codeOf(i.name);if(cm[k])cm[k].push(i.name)}
+   CM=cm;casas.clearLayers();let n=0;
   for(const p of d){const c=coords(p);if(!c)continue;n++;
-   L.marker(c,{icon:L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#f59e0b;border:2px solid #fff;box-shadow:0 2px 6px #0007;display:flex;align-items:center;justify-content:center"><span style="transform:rotate(45deg);font-size:13px">🏠</span></div>',iconSize:[26,26],iconAnchor:[13,26],popupAnchor:[0,-24]})}).bindTooltip(String(p['Nombre']||p['Código']||'')).bindPopup(casaPop(p,c)).addTo(casas)}
-  if(manual)toast('Casas del Sheet: '+n+' con coordenadas (de '+d.length+' publicadas)')}
+   L.marker(c,{icon:L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#f59e0b;border:2px solid #fff;box-shadow:0 2px 6px #0007;display:flex;align-items:center;justify-content:center"><span style="transform:rotate(45deg);font-size:13px">🏠</span></div>',iconSize:[26,26],iconAnchor:[13,26],popupAnchor:[0,-24]})}).bindTooltip([String(p['Nombre']||p['Código']||'')].concat(CM[ck(p)]||[]).join(' · ')).bindPopup(casaPop(p,c)).addTo(casas)}
+  if(!sel)render();
+   if(manual)toast('Casas del Sheet: '+n+' con coordenadas (de '+d.length+' publicadas)')}
  catch(_){if(manual)toast('No se pudieron cargar las casas del Sheet')}}
 $('#bs').onclick=()=>loadCasas(true);
 loadCasas(false);setInterval(()=>{if(!document.hidden)loadCasas(false)},300000);
