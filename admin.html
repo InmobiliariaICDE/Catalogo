@@ -7127,6 +7127,9 @@ async function autoSyncDrive() {
         return cid && !cloudCitaIds.has(cid);
       });
       citas = [...dataCitas, ...localOnlyCitas];
+      if (typeof procesarAcusesAutomaticosWA === 'function') {
+        procesarAcusesAutomaticosWA(dataCitas);
+      }
     }
 
     // Fuente de verdad 100% Drive. Sin filtros locales.
@@ -7241,6 +7244,9 @@ async function cargarLeads(){
     
     if (Array.isArray(dataCitas)) {
       citas = dataCitas;
+      if (typeof procesarAcusesAutomaticosWA === 'function') {
+        procesarAcusesAutomaticosWA(dataCitas);
+      }
     }
 
     if (Array.isArray(dataPendientes)) {
@@ -12339,6 +12345,14 @@ function abrirTarjetaCitaModal(citaId) {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
               Confirmar Cita y Notificar al Cliente
             </button>
+            <button onclick="enviarAcuseSolicitudManual('${String(cita.id || '').trim().replace(/'/g,"\\'")}')"
+              style="width:100%; padding:8px 0; border-radius:10px; background:rgba(34,197,94,0.14); border:1px solid rgba(34,197,94,0.4); color:#86efac; font-size:12px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; transition:all 0.2s;"
+              onmouseover="this.style.background='rgba(34,197,94,0.24)';"
+              onmouseout="this.style.background='rgba(34,197,94,0.14)';"
+            >
+              <span>📩</span>
+              <span>${(() => { try { const m = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}'); return m[String(cita.id || '').trim()] ? 'Acuse Enviado ✓ (Reenviar al Cliente)' : 'Enviar Acuse de Recibo al Cliente'; } catch(e) { return 'Enviar Acuse de Recibo al Cliente'; } })()}</span>
+            </button>
           </div>
         </div>
         `;
@@ -12509,6 +12523,152 @@ function confirmarCitaSolicitada(citaId) {
   if (currentLeadId) {
     const activeL = leads.find(l => String(l.id) === String(currentLeadId));
     if (activeL) renderSidePanel(activeL);
+  }
+}
+
+function construirMensajeAcuseSolicitud(citasGrupo) {
+  const arr = Array.isArray(citasGrupo) ? citasGrupo : [citasGrupo];
+  const primera = arr[0] || {};
+  const diasSem = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  let fechaLeg = primera.fecha || '';
+  try {
+    const parts = (primera.fecha || '').split('-');
+    if (parts.length === 3) {
+      const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      fechaLeg = `${diasSem[d.getDay()]} ${d.getDate()} de ${meses[d.getMonth()]}`;
+    }
+  } catch (e) {}
+  const horaLeg = (primera.hora && typeof formatHoraStr12 === 'function') ? formatHoraStr12(primera.hora) : (primera.hora || '');
+
+  const nombresProps = [];
+  let propUrlAcuse = '';
+  arr.forEach((c, idx) => {
+    const prop = c.codigo ? buscarPropiedadGlobal(c.codigo) : null;
+    const propNom = prop ? (prop['Nombre'] || prop['nombre'] || `Inmueble`) : 'Inmueble';
+    nombresProps.push(`*${propNom}*` + (c.codigo ? ` _(Cód. ${c.codigo})_` : ''));
+    if (idx === 0 && typeof generarSlugPropiedad === 'function' && (prop || c.codigo)) {
+      try {
+        const base = Object.assign({}, prop || {});
+        if (!base['Código']) base['Código'] = c.codigo || '';
+        if (!base['Nombre'] && prop && prop['nombre']) base['Nombre'] = prop['nombre'];
+        propUrlAcuse = 'https://icdeinmobiliaria.com/propiedad/' + generarSlugPropiedad(base) + '.html';
+      } catch (e) { propUrlAcuse = ''; }
+    }
+  });
+
+  const clienteNom = primera.cliente || 'Cliente';
+  const propsTexto = nombresProps.length ? nombresProps.join(', ') : 'el inmueble seleccionado';
+
+  return `¡Hola, *${clienteNom}*! 👋\n\n` +
+    `Recibimos con éxito tu solicitud para conocer ${propsTexto}. 🏡\n\n` +
+    `Ya estamos trabajando para coordinar y agendar tu cita para el *${fechaLeg}* _(${horaLeg})_. 📅\n\n` +
+    `Muy pronto te confirmaremos por este mismo chat apenas quede lista la programación. ¡Gracias por confiar en nosotros! ✨\n\n` +
+    (propUrlAcuse ? `🔗 *Ver inmueble:* ${propUrlAcuse}\n\n` : '') +
+    `— *ICDE Inmobiliaria*`;
+}
+
+function procesarAcusesAutomaticosWA(citasList) {
+  try {
+    if (!Array.isArray(citasList) || !citasList.length) return;
+    const waBaseUrl = ((settings && settings.waApi) ? settings.waApi : (typeof waBridgeConnected !== 'undefined' && waBridgeConnected ? 'http://localhost:3000' : '')).trim().replace(/\/+$/, '');
+    if (!waBaseUrl) return;
+
+    let acusesMap = {};
+    try { acusesMap = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}'); } catch (e) { acusesMap = {}; }
+
+    const ahora = Date.now();
+    const MAX_EDAD_MS = 2 * 60 * 60 * 1000; // Solo solicitudes recientes (últimas 2 horas)
+    const pendientes = citasList.filter(c => {
+      if (!c || c.estado !== 'solicito_visita') return false;
+      const cid = String(c.id || '').trim();
+      if (!cid || acusesMap[cid]) return false;
+      const cel = String(c.celular || '').replace(/\D/g, '');
+      if (cel.length < 7) return false;
+      const m = cid.match(/^VIS-(\d+)/);
+      if (!m) return false;
+      const createdTs = parseInt(m[1], 10);
+      return (ahora - createdTs) >= 0 && (ahora - createdTs) <= MAX_EDAD_MS;
+    });
+
+    if (!pendientes.length) return;
+
+    // Agrupar por lote (ej. VIS-1733690000 y VIS-1733690000-2) para enviar 1 solo mensaje si pidió favoritos
+    const grupos = {};
+    pendientes.forEach(c => {
+      const m = String(c.id).trim().match(/^(VIS-\d+)/);
+      const baseKey = m ? m[1] : String(c.id).trim();
+      if (!grupos[baseKey]) grupos[baseKey] = [];
+      grupos[baseKey].push(c);
+    });
+
+    Object.keys(grupos).forEach(key => {
+      const grupo = grupos[key];
+      const primera = grupo[0];
+      const numLimpio = String(primera.celular || '').replace(/\D/g, '');
+      const msgTexto = construirMensajeAcuseSolicitud(grupo);
+
+      grupo.forEach(c => { acusesMap[String(c.id).trim()] = ahora; });
+      localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap));
+
+      fetch(`${waBaseUrl}/send-message`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ number: numLimpio, message: msgTexto })
+      }).then(res => {
+        if (res.ok) {
+          toast(`📩 Acuse automático enviado por WhatsApp a ${primera.cliente || numLimpio}`, 'success');
+        } else {
+          grupo.forEach(c => { delete acusesMap[String(c.id).trim()]; });
+          localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap));
+        }
+      }).catch(() => {
+        grupo.forEach(c => { delete acusesMap[String(c.id).trim()]; });
+        localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap));
+      });
+    });
+  } catch (e) {
+    console.warn('Error en procesarAcusesAutomaticosWA:', e);
+  }
+}
+
+function enviarAcuseSolicitudManual(citaId) {
+  citaId = String(citaId || '').trim();
+  const cita = citas.find(c => c && String(c.id).trim() === citaId);
+  if (!cita) { toast('No se encontró la cita', 'error'); return; }
+
+  const numLimpio = String(cita.celular || '').replace(/\D/g, '');
+  if (!numLimpio) { toast('Esta solicitud no tiene celular registrado', 'error'); return; }
+
+  const m = citaId.match(/^(VIS-\d+)/);
+  const grupo = m ? citas.filter(c => c && String(c.id || '').trim().startsWith(m[1])) : [cita];
+  const msgTexto = construirMensajeAcuseSolicitud(grupo.length ? grupo : [cita]);
+  const waNumDest = numLimpio.startsWith('57') ? numLimpio : '57' + numLimpio;
+  const waBaseUrl = ((settings && settings.waApi) ? settings.waApi : (typeof waBridgeConnected !== 'undefined' && waBridgeConnected ? 'http://localhost:3000' : '')).trim().replace(/\/+$/, '');
+
+  let acusesMap = {};
+  try { acusesMap = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}'); } catch (e) { acusesMap = {}; }
+  const ahora = Date.now();
+  (grupo.length ? grupo : [cita]).forEach(c => { if (c && c.id) acusesMap[String(c.id).trim()] = ahora; });
+  localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap));
+
+  if (waBaseUrl) {
+    fetch(`${waBaseUrl}/send-message`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ number: numLimpio, message: msgTexto })
+    }).then(r => {
+      if (r.ok) {
+        toast(`📩 Acuse enviado automáticamente a ${cita.cliente || waNumDest} ✓`, 'success');
+      } else {
+        window.open(`https://api.whatsapp.com/send?phone=${waNumDest}&text=${encodeURIComponent(msgTexto)}`, '_blank');
+      }
+    }).catch(() => {
+      window.open(`https://api.whatsapp.com/send?phone=${waNumDest}&text=${encodeURIComponent(msgTexto)}`, '_blank');
+    });
+  } else {
+    window.open(`https://api.whatsapp.com/send?phone=${waNumDest}&text=${encodeURIComponent(msgTexto)}`, '_blank');
+    toast('📩 WhatsApp abierto para enviar el acuse al cliente', 'success');
   }
 }
 
@@ -12875,10 +13035,40 @@ function solicitarConfirmacionAliado(citaId) {
   const waUrl = `https://api.whatsapp.com/send?phone=${waNumDest}&text=${msg}`;
   window.open(waUrl, '_blank');
 
+  // Abrir también pestaña de WhatsApp para enviar al cliente (cx) el acuse Opción 2 + link con vista previa
+  let cxTabOpened = false;
+  let cxBlocked = false;
+  const numCxLimpio = String(cita.celular || '').replace(/\D/g, '');
+  if (numCxLimpio.length >= 7 && typeof construirMensajeAcuseSolicitud === 'function') {
+    const mBatch = citaId.match(/^(VIS-\d+)/);
+    const grupoCx = mBatch ? citas.filter(c => c && String(c.id || '').trim().startsWith(mBatch[1])) : [cita];
+    const msgCx = construirMensajeAcuseSolicitud(grupoCx.length ? grupoCx : [cita]);
+    const waNumCx = numCxLimpio.startsWith('57') ? numCxLimpio : '57' + numCxLimpio;
+    const waUrlCx = `https://api.whatsapp.com/send?phone=${waNumCx}&text=${encodeURIComponent(msgCx)}`;
+    const winCx = window.open(waUrlCx, '_blank');
+    if (winCx) {
+      cxTabOpened = true;
+      try {
+        let acusesMap = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}');
+        const ahora = Date.now();
+        (grupoCx.length ? grupoCx : [cita]).forEach(c => { if (c && c.id) acusesMap[String(c.id).trim()] = ahora; });
+        localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap));
+      } catch (e) {}
+    } else {
+      cxBlocked = true;
+    }
+  }
+
   const toastLabel = esDirecta 
     ? `al propietario (${nombreDestinatario ? nombreDestinatario + ' - ' : ''}${numLimpio})` 
     : `a ${nombreDestinatario} (${numLimpio})`;
-  toast(`✅ Solicitud enviada por WhatsApp ${toastLabel}`, 'success');
+  if (cxTabOpened) {
+    toast(`✅ WhatsApp abierto ${toastLabel} y para confirmar al cliente`, 'success');
+  } else if (cxBlocked) {
+    toast(`✅ WhatsApp abierto ${toastLabel}. ⚠️ Permite ventanas emergentes para abrir también el del cliente`, 'warning');
+  } else {
+    toast(`✅ Solicitud enviada por WhatsApp ${toastLabel}`, 'success');
+  }
 
   // Guardar el estado (persistente) y activar el botón de confirmar al cliente
   marcarSolicitudEnviada(cita);

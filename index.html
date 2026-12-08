@@ -12412,6 +12412,72 @@ document.head.appendChild(schemaScript);
                                     body: JSON.stringify({ action: 'saveLead', lead: JSON.stringify(targetLead) })
                                 }).catch(() => {});
                             }
+
+                            // 4. Enviar acuse automático al WhatsApp del cliente (Opción 2 + link con vista previa) si Puente WA está configurado
+                            try {
+                                const icdeSettings = JSON.parse(localStorage.getItem('icde_settings') || '{}');
+                                const waApiUrl = (icdeSettings.waApi || '').trim().replace(/\/+$/, '');
+                                if (waApiUrl && phoneDisplay) {
+                                    let propTextoAcuse = 'el inmueble seleccionado';
+                                    let propLinkAcuse = '';
+
+                                    if (inmuebleAgendarActual && inmuebleAgendarActual.esFavoritos && Array.isArray(inmuebleAgendarActual.favs) && inmuebleAgendarActual.favs.length > 1) {
+                                        const favIds = inmuebleAgendarActual.favs;
+                                        const nombresFav = favIds.map(cod => {
+                                            const p = typeof datos !== 'undefined' ? datos.find(d => String(d["Código"]).trim() === String(cod).trim()) : null;
+                                            return p ? `*${(p["Nombre"] || "Inmueble").trim()}* _(Cód. ${cod})_` : `*Inmueble* _(Cód. ${cod})_`;
+                                        });
+                                        propTextoAcuse = nombresFav.join(', ');
+                                        const primerProp = typeof datos !== 'undefined' ? datos.find(d => String(d["Código"]).trim() === String(favIds[0]).trim()) : null;
+                                        if (primerProp && typeof generarSlugPropiedad === 'function') {
+                                            propLinkAcuse = `https://icdeinmobiliaria.com/propiedad/${generarSlugPropiedad(primerProp)}.html`;
+                                        }
+                                    } else {
+                                        let propObj = inmuebleAgendarActual;
+                                        if ((!propObj || propObj.esFavoritos) && codInmuebleFinal && typeof datos !== 'undefined') {
+                                            propObj = datos.find(d => String(d["Código"]).trim() === String(codInmuebleFinal).trim());
+                                        }
+                                        const nomInm = (propObj && propObj["Nombre"]) ? propObj["Nombre"].trim() : (document.getElementById("modalTitle")?.textContent?.trim() || "Inmueble");
+                                        propTextoAcuse = `*${nomInm}*` + (codInmuebleFinal ? ` _(Cód. ${codInmuebleFinal})_` : '');
+                                        if (typeof generarSlugPropiedad === 'function' && (propObj || codInmuebleFinal)) {
+                                            const baseSlug = Object.assign({}, propObj || {});
+                                            if (!baseSlug["Código"]) baseSlug["Código"] = codInmuebleFinal;
+                                            if (!baseSlug["Nombre"]) baseSlug["Nombre"] = nomInm;
+                                            propLinkAcuse = `https://icdeinmobiliaria.com/propiedad/${generarSlugPropiedad(baseSlug)}.html`;
+                                        }
+                                    }
+
+                                    const msgAcuseCliente =
+                                        `¡Hola, *${nombre || 'Cliente'}*! 👋\n\n` +
+                                        `Recibimos con éxito tu solicitud para conocer ${propTextoAcuse}. 🏡\n\n` +
+                                        `Ya estamos trabajando para coordinar y agendar tu cita para el *${fechaFormateada}* _(${horaFinal})_. 📅\n\n` +
+                                        `Muy pronto te confirmaremos por este mismo chat apenas quede lista la programación. ¡Gracias por confiar en nosotros! ✨\n\n` +
+                                        (propLinkAcuse ? `🔗 *Ver inmueble:* ${propLinkAcuse}\n\n` : '') +
+                                        `— *ICDE Inmobiliaria*`;
+
+                                    let acusesMap = {};
+                                    try { acusesMap = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}'); } catch(e) { acusesMap = {}; }
+                                    const ahoraMs = Date.now();
+                                    citasNuevas.forEach(nc => { if (nc && nc.id) acusesMap[nc.id] = ahoraMs; });
+                                    localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap));
+
+                                    fetch(`${waApiUrl}/send-message`, {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ number: phoneDisplay, message: msgAcuseCliente })
+                                    }).then(res => {
+                                        if (!res.ok) {
+                                            citasNuevas.forEach(nc => { if (nc && nc.id) delete acusesMap[nc.id]; });
+                                            localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap));
+                                        }
+                                    }).catch(() => {
+                                        citasNuevas.forEach(nc => { if (nc && nc.id) delete acusesMap[nc.id]; });
+                                        localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap));
+                                    });
+                                }
+                            } catch (errWaAcuse) {
+                                console.warn("No se pudo enviar acuse automático WA:", errWaAcuse);
+                            }
                         } catch (errSync) {
                             console.error("Error sincronizando cita solicitada:", errSync);
                         }

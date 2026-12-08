@@ -138,6 +138,10 @@ app.post('/send-reminder', async (req, res) => {
     }
 });
 
+app.get('/status', (req, res) => {
+    res.json({ connected: !!sock });
+});
+
 app.get('/messages/:number', (req, res) => {
     let phone = req.params.number.replace(/\D/g, '');
     if (!phone.startsWith('57')) phone = '57' + phone;
