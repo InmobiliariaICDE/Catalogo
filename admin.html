@@ -12445,6 +12445,18 @@ function abrirTarjetaCitaModal(citaId) {
     };
   }
 
+  // Si está en Paso 2 (ya se solicitó al aliado/propietario y falta enviar el recibido al cliente), mostrar aviso destacado al abrir
+  if (cita.estado === 'solicito_visita') {
+    const yaSolic = citaSolicitudEnviada(cita);
+    let acuseEnv = false;
+    try { const m = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}'); acuseEnv = !!m[citaId]; } catch (e) {}
+    const tieneCel = String(cita.celular || '').replace(/\D/g, '').length >= 7;
+    if (yaSolic && !acuseEnv && tieneCel && typeof mostrarOverlayRecibidoTarjetaCita === 'function') {
+      const esDir = esPropiedadDirectaICDE(prop, propInmob);
+      mostrarOverlayRecibidoTarjetaCita(cita, esDir, esDir ? '' : (propInmob || 'Inmobiliaria Aliada'));
+    }
+  }
+
   const modal = document.getElementById('tarjetaCitaModal');
   if (modal) {
     modal.classList.add('open');
@@ -13162,15 +13174,20 @@ function solicitarConfirmacionAliado(citaId) {
   }
 
   if (pasaAPaso2) {
-    const ov = document.getElementById('tarjetaCitaAcuseOverlay');
-    const tit = document.getElementById('tarjetaCitaAcuseTitulo');
-    const sub = document.getElementById('tarjetaCitaAcuseSubtitulo');
-    const btnOv = document.getElementById('btnOverlayEnviarAcuseCx');
-    if (tit) tit.textContent = esDirecta ? '¡Solicitud enviada al propietario! 👤' : `¡Solicitud enviada a ${nombreDestinatario}! 🏢`;
-    if (sub) sub.innerHTML = `Recuerda enviar el mensaje de <strong style="color:#4ade80;">recibido</strong> al WhatsApp de <strong style="color:#fff;">${cita.cliente || 'tu cliente'}</strong> para confirmar que estamos gestionando su cita. 📲`;
-    if (btnOv) btnOv.onclick = function() { enviarAcusePaso2(citaId); };
-    if (ov) ov.style.display = 'flex';
+    mostrarOverlayRecibidoTarjetaCita(cita, esDirecta, nombreDestinatario);
   }
+}
+
+function mostrarOverlayRecibidoTarjetaCita(cita, esDirecta, nombreDestinatario) {
+  const ov = document.getElementById('tarjetaCitaAcuseOverlay');
+  const tit = document.getElementById('tarjetaCitaAcuseTitulo');
+  const sub = document.getElementById('tarjetaCitaAcuseSubtitulo');
+  const btnOv = document.getElementById('btnOverlayEnviarAcuseCx');
+  const cId = String(cita && cita.id ? cita.id : '').trim();
+  if (tit) tit.textContent = esDirecta ? '¡Solicitud enviada al propietario! 👤' : `¡Solicitud enviada a ${nombreDestinatario || 'Inmobiliaria Aliada'}! 🏢`;
+  if (sub) sub.innerHTML = `Recuerda enviar el mensaje de <strong style="color:#4ade80;">recibido</strong> al WhatsApp de <strong style="color:#fff;">${(cita && cita.cliente) || 'tu cliente'}</strong> para confirmar que estamos gestionando su cita. 📲`;
+  if (btnOv) btnOv.onclick = function() { enviarAcusePaso2(cId); };
+  if (ov) ov.style.display = 'flex';
 }
 
 function cerrarOverlayAcuseTarjetaCita() {
