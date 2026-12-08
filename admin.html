@@ -14732,8 +14732,9 @@ function obtenerNombreConfirmacionCita(cita, prop) {
   };
 }
 
-function verificarRecordatoriosCitasPorConfirmar() {
+function verificarRecordatoriosCitasPorConfirmar(force = false) {
   if (typeof citas === 'undefined' || !Array.isArray(citas)) return;
+  if (window._citasPorConfirmarEnCola) return;
   const gBtn = document.getElementById('geminiBtn');
   if ((typeof isGeminiListening !== 'undefined' && isGeminiListening) || (gBtn && (gBtn.classList.contains('working') || gBtn.classList.contains('listening')))) {
     return;
@@ -14744,7 +14745,7 @@ function verificarRecordatoriosCitasPorConfirmar() {
 
   const ahora = new Date();
   const horaActual = ahora.getHours();
-  if (horaActual < 8) return; // Fuera de horario laboral temprano
+  if (!force && horaActual < 8) return; // Fuera de horario laboral temprano
 
   const offset = ahora.getTimezoneOffset();
   const localToday = new Date(ahora.getTime() - (offset * 60 * 1000)).toISOString().slice(0, 10);
@@ -14761,12 +14762,16 @@ function verificarRecordatoriosCitasPorConfirmar() {
     if (!k.startsWith(localToday + '_')) delete mem[k];
   });
 
-  if (mem[slotKey]) return;
+  if (!force && mem[slotKey]) return;
 
   mem[slotKey] = true;
   try {
     localStorage.setItem('icde_citas_pend_conf_reminded', JSON.stringify(mem));
   } catch (e) {}
+
+  window._citasPorConfirmarEnCola = true;
+  const totalDuracion = pendientesPorConfirmar.length * 20000;
+  setTimeout(() => { window._citasPorConfirmarEnCola = false; }, totalDuracion);
 
   // Recordar cada cita pendiente por confirmar de forma individual y secuencial
   pendientesPorConfirmar.forEach((c, idx) => {
@@ -14992,6 +14997,11 @@ function saludoEInteraccionInicial() {
   
   // Speak aloud
   speakText(msg);
+
+  // Recordar citas pendientes por confirmar después del mensaje de bienvenida
+  setTimeout(() => {
+    verificarRecordatoriosCitasPorConfirmar(true);
+  }, 12000);
 }
 
 function initGeminiIdleActions() {
