@@ -12301,6 +12301,9 @@ function abrirTarjetaCitaModal(citaId) {
       ${cita.estado === 'solicito_visita' ? (() => {
         const esDirectaICDE = esPropiedadDirectaICDE(prop, propInmob);
         const yaSolicitada = citaSolicitudEnviada(cita);
+        const acuseEnviado = (() => { try { const m = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}'); return !!m[String(cita.id || '').trim()]; } catch(e) { return false; } })();
+        const tieneCelularCx = String(cita.celular || '').replace(/\D/g, '').length >= 7;
+        const enPaso2 = yaSolicitada && !acuseEnviado && tieneCelularCx;
         const btnConfStyleOn = 'opacity:1; cursor:pointer; filter:none;';
         const btnConfStyleOff = 'opacity:0.35; cursor:not-allowed; filter:grayscale(0.4);';
         const textBanner = esDirectaICDE 
@@ -12310,6 +12313,7 @@ function abrirTarjetaCitaModal(citaId) {
           ? 'Solicitar Confirmación al Propietario' 
           : `Solicitar Confirmación a ${propInmob || 'Inmobiliaria Aliada'}`;
         const iconBtn = esDirectaICDE ? '👤' : '🏢';
+        const citaIdEsc = String(cita.id || '').trim().replace(/'/g,"\\'");
 
         return `
         <!-- BANNER + BOTONES CONFIRMAR Y SOLICITAR -->
@@ -12324,16 +12328,18 @@ function abrirTarjetaCitaModal(citaId) {
             </div>
           </div>
           <div style="display:flex; flex-direction:column; gap:8px;">
-            <button onclick="solicitarConfirmacionAliado('${String(cita.id || '').trim().replace(/'/g,"\\'")}')"
+            <button onclick="${enPaso2 ? `enviarAcusePaso2('${citaIdEsc}')` : `solicitarConfirmacionAliado('${citaIdEsc}')`}"
               id="btnSolicitarAliado_${String(cita.id || '').trim().replace(/[^a-z0-9]/gi,'_')}"
               data-btn-solicitar-aliado="1"
-              ${yaSolicitada ? 'title="Solicitud ya enviada. Haz clic para reenviarla."' : ''}
-              style="width:100%; padding:10px 0; border-radius:10px; background:linear-gradient(135deg,#3b82f6,#1d4ed8); border:none; color:#fff; font-size:13px; font-weight:800; letter-spacing:0.03em; box-shadow:0 4px 14px rgba(59,130,246,0.35); transition:all 0.2s; display:flex; align-items:center; justify-content:center; gap:7px; cursor:pointer; opacity:${yaSolicitada ? '0.45' : '1'}; filter:${yaSolicitada ? 'grayscale(0.4)' : 'none'};"
-              onmouseover="this.style.transform='scale(1.02)'; this.style.boxShadow='0 6px 20px rgba(59,130,246,0.55)'; this.style.opacity='${yaSolicitada ? '0.85' : '1'}';"
-              onmouseout="this.style.transform=''; this.style.boxShadow='0 4px 14px rgba(59,130,246,0.35)'; this.style.opacity='${yaSolicitada ? '0.45' : '1'}';"
+              data-text-btn-orig="${textBtn.replace(/"/g, '&quot;')}"
+              data-icon-btn-orig="${iconBtn}"
+              ${yaSolicitada && !enPaso2 ? 'title="Solicitud ya enviada. Haz clic para reenviarla."' : ''}
+              style="width:100%; padding:10px 0; border-radius:10px; background:${enPaso2 ? 'linear-gradient(135deg,#10b981,#059669)' : 'linear-gradient(135deg,#3b82f6,#1d4ed8)'}; border:none; color:#fff; font-size:13px; font-weight:800; letter-spacing:0.03em; box-shadow:${enPaso2 ? '0 4px 14px rgba(16,185,129,0.45)' : '0 4px 14px rgba(59,130,246,0.35)'}; transition:all 0.2s; display:flex; align-items:center; justify-content:center; gap:7px; cursor:pointer; opacity:${yaSolicitada && !enPaso2 ? '0.45' : '1'}; filter:${yaSolicitada && !enPaso2 ? 'grayscale(0.4)' : 'none'};"
+              onmouseover="this.style.transform='scale(1.02)'; this.style.boxShadow='${enPaso2 ? '0 6px 20px rgba(16,185,129,0.6)' : '0 6px 20px rgba(59,130,246,0.55)'}'; this.style.opacity='${yaSolicitada && !enPaso2 ? '0.85' : '1'}';"
+              onmouseout="this.style.transform=''; this.style.boxShadow='${enPaso2 ? '0 4px 14px rgba(16,185,129,0.45)' : '0 4px 14px rgba(59,130,246,0.35)'}'; this.style.opacity='${yaSolicitada && !enPaso2 ? '0.45' : '1'}';"
             >
-              <span style="font-size:15px;">${iconBtn}</span>
-              <span data-btn-solicitar-label="1">${yaSolicitada ? textBtn.replace('Solicitar Confirmación', 'Reenviar Solicitud') : textBtn}</span>
+              <span data-btn-solicitar-icon="1" style="font-size:15px;">${enPaso2 ? '📩' : iconBtn}</span>
+              <span data-btn-solicitar-label="1">${enPaso2 ? 'Paso 2: Enviar Acuse al Cliente' : (yaSolicitada ? textBtn.replace('Solicitar Confirmación', 'Reenviar Solicitud') : textBtn)}</span>
             </button>
             <button onclick="confirmarCitaSolicitada('${String(cita.id || '').trim().replace(/'/g,"\\'")}')"
               id="btnConfirmarCliente_${String(cita.id || '').trim().replace(/[^a-z0-9]/gi,'_')}"
@@ -13027,37 +13033,19 @@ function solicitarConfirmacionAliado(citaId) {
   const waUrl = `https://api.whatsapp.com/send?phone=${waNumDest}&text=${msg}`;
   window.open(waUrl, '_blank');
 
-  // Abrir también pestaña de WhatsApp para enviar al cliente (cx) el acuse Opción 2 + link con vista previa
-  let cxTabOpened = false;
-  let cxBlocked = false;
   const numCxLimpio = String(cita.celular || '').replace(/\D/g, '');
-  if (numCxLimpio.length >= 7 && typeof construirMensajeAcuseSolicitud === 'function') {
-    const mBatch = citaId.match(/^(VIS-\d+)/);
-    const grupoCx = mBatch ? citas.filter(c => c && String(c.id || '').trim().startsWith(mBatch[1])) : [cita];
-    const msgCx = construirMensajeAcuseSolicitud(grupoCx.length ? grupoCx : [cita]);
-    const waNumCx = numCxLimpio.startsWith('57') ? numCxLimpio : '57' + numCxLimpio;
-    const waUrlCx = `https://api.whatsapp.com/send?phone=${waNumCx}&text=${encodeURIComponent(msgCx)}`;
-    const winCx = window.open(waUrlCx, '_blank');
-    if (winCx) {
-      cxTabOpened = true;
-      try {
-        let acusesMap = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}');
-        const ahora = Date.now();
-        (grupoCx.length ? grupoCx : [cita]).forEach(c => { if (c && c.id) acusesMap[String(c.id).trim()] = ahora; });
-        localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap));
-      } catch (e) {}
-    } else {
-      cxBlocked = true;
-    }
-  }
+  let acuseYaEnviado = false;
+  try {
+    const m = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}');
+    acuseYaEnviado = !!m[citaId];
+  } catch (e) {}
+  const pasaAPaso2 = !acuseYaEnviado && numCxLimpio.length >= 7 && typeof construirMensajeAcuseSolicitud === 'function';
 
   const toastLabel = esDirecta 
     ? `al propietario (${nombreDestinatario ? nombreDestinatario + ' - ' : ''}${numLimpio})` 
     : `a ${nombreDestinatario} (${numLimpio})`;
-  if (cxTabOpened) {
-    toast(`✅ WhatsApp abierto ${toastLabel} y para confirmar al cliente`, 'success');
-  } else if (cxBlocked) {
-    toast(`✅ WhatsApp abierto ${toastLabel}. ⚠️ Permite ventanas emergentes para abrir también el del cliente`, 'warning');
+  if (pasaAPaso2) {
+    toast(`✅ WhatsApp abierto ${toastLabel}. Ahora haz clic en "Paso 2: Enviar Acuse al Cliente"`, 'success');
   } else {
     toast(`✅ Solicitud enviada por WhatsApp ${toastLabel}`, 'success');
   }
@@ -13070,15 +13058,32 @@ function solicitarConfirmacionAliado(citaId) {
     || document.querySelector('#tarjetaCitaBody [data-btn-solicitar-aliado]');
   if (btnSolicitar) {
     btnSolicitar.disabled = false;
-    btnSolicitar.title = 'Solicitud ya enviada. Haz clic para reenviarla.';
-    btnSolicitar.style.opacity = '0.45';
     btnSolicitar.style.cursor = 'pointer';
-    btnSolicitar.style.filter = 'grayscale(0.4)';
     btnSolicitar.style.transform = '';
-    btnSolicitar.onmouseover = function() { this.style.transform='scale(1.02)'; this.style.boxShadow='0 6px 20px rgba(59,130,246,0.55)'; this.style.opacity='0.85'; };
-    btnSolicitar.onmouseout  = function() { this.style.transform=''; this.style.boxShadow='0 4px 14px rgba(59,130,246,0.35)'; this.style.opacity='0.45'; };
-    const lbl = btnSolicitar.querySelector('[data-btn-solicitar-label]');
-    if (lbl) lbl.textContent = lbl.textContent.replace('Solicitar Confirmación', 'Reenviar Solicitud');
+    if (pasaAPaso2) {
+      btnSolicitar.title = 'Haz clic para abrir el WhatsApp del cliente y enviar el acuse de recibo';
+      btnSolicitar.style.background = 'linear-gradient(135deg,#10b981,#059669)';
+      btnSolicitar.style.boxShadow = '0 4px 14px rgba(16,185,129,0.45)';
+      btnSolicitar.style.opacity = '1';
+      btnSolicitar.style.filter = 'none';
+      btnSolicitar.onclick = function() { enviarAcusePaso2(citaId); };
+      btnSolicitar.onmouseover = function() { this.style.transform='scale(1.02)'; this.style.boxShadow='0 6px 20px rgba(16,185,129,0.6)'; this.style.opacity='1'; };
+      btnSolicitar.onmouseout  = function() { this.style.transform=''; this.style.boxShadow='0 4px 14px rgba(16,185,129,0.45)'; this.style.opacity='1'; };
+      const ic = btnSolicitar.querySelector('[data-btn-solicitar-icon]');
+      if (ic) ic.textContent = '📩';
+      const lbl = btnSolicitar.querySelector('[data-btn-solicitar-label]');
+      if (lbl) lbl.textContent = 'Paso 2: Enviar Acuse al Cliente';
+    } else {
+      btnSolicitar.title = 'Solicitud ya enviada. Haz clic para reenviarla.';
+      btnSolicitar.style.background = 'linear-gradient(135deg,#3b82f6,#1d4ed8)';
+      btnSolicitar.style.boxShadow = '0 4px 14px rgba(59,130,246,0.35)';
+      btnSolicitar.style.opacity = '0.45';
+      btnSolicitar.style.filter = 'grayscale(0.4)';
+      btnSolicitar.onmouseover = function() { this.style.transform='scale(1.02)'; this.style.boxShadow='0 6px 20px rgba(59,130,246,0.55)'; this.style.opacity='0.85'; };
+      btnSolicitar.onmouseout  = function() { this.style.transform=''; this.style.boxShadow='0 4px 14px rgba(59,130,246,0.35)'; this.style.opacity='0.45'; };
+      const lbl = btnSolicitar.querySelector('[data-btn-solicitar-label]');
+      if (lbl) lbl.textContent = lbl.textContent.replace('Solicitar Confirmación', 'Reenviar Solicitud');
+    }
   }
   const btnConfirmar = document.getElementById('btnConfirmarCliente_' + safeId)
     || document.querySelector('#tarjetaCitaBody [data-btn-confirmar-cliente]');
@@ -13089,6 +13094,51 @@ function solicitarConfirmacionAliado(citaId) {
     btnConfirmar.style.filter = 'none';
     btnConfirmar.onmouseover = function() { this.style.transform='scale(1.02)'; this.style.boxShadow='0 6px 20px rgba(236,72,153,0.6)'; };
     btnConfirmar.onmouseout  = function() { this.style.transform=''; this.style.boxShadow='0 4px 14px rgba(236,72,153,0.45)'; };
+  }
+}
+
+function enviarAcusePaso2(citaId) {
+  citaId = String(citaId || '').trim();
+  const cita = citas.find(c => c && String(c.id).trim() === citaId);
+  if (!cita) { toast('No se encontró la cita', 'error'); return; }
+
+  const numCxLimpio = String(cita.celular || '').replace(/\D/g, '');
+  if (numCxLimpio.length < 7) { toast('Esta solicitud no tiene celular registrado', 'error'); return; }
+
+  const mBatch = citaId.match(/^(VIS-\d+)/);
+  const grupoCx = mBatch ? citas.filter(c => c && String(c.id || '').trim().startsWith(mBatch[1])) : [cita];
+  const msgCx = construirMensajeAcuseSolicitud(grupoCx.length ? grupoCx : [cita]);
+  const waNumCx = numCxLimpio.startsWith('57') ? numCxLimpio : '57' + numCxLimpio;
+  const waUrlCx = `https://api.whatsapp.com/send?phone=${waNumCx}&text=${encodeURIComponent(msgCx)}`;
+  window.open(waUrlCx, '_blank');
+
+  try {
+    let acusesMap = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}');
+    const ahora = Date.now();
+    (grupoCx.length ? grupoCx : [cita]).forEach(c => { if (c && c.id) acusesMap[String(c.id).trim()] = ahora; });
+    localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap));
+  } catch (e) {}
+
+  toast(`📩 WhatsApp abierto para enviar el acuse a ${cita.cliente || waNumCx}`, 'success');
+
+  const safeId = citaId.replace(/[^a-z0-9]/gi, '_');
+  const btnSolicitar = document.getElementById('btnSolicitarAliado_' + safeId)
+    || document.querySelector('#tarjetaCitaBody [data-btn-solicitar-aliado]');
+  if (btnSolicitar) {
+    const origText = btnSolicitar.getAttribute('data-text-btn-orig') || 'Solicitar Confirmación';
+    const origIcon = btnSolicitar.getAttribute('data-icon-btn-orig') || '🏢';
+    btnSolicitar.title = 'Solicitud ya enviada. Haz clic para reenviarla.';
+    btnSolicitar.style.background = 'linear-gradient(135deg,#3b82f6,#1d4ed8)';
+    btnSolicitar.style.boxShadow = '0 4px 14px rgba(59,130,246,0.35)';
+    btnSolicitar.style.opacity = '0.45';
+    btnSolicitar.style.filter = 'grayscale(0.4)';
+    btnSolicitar.onclick = function() { solicitarConfirmacionAliado(citaId); };
+    btnSolicitar.onmouseover = function() { this.style.transform='scale(1.02)'; this.style.boxShadow='0 6px 20px rgba(59,130,246,0.55)'; this.style.opacity='0.85'; };
+    btnSolicitar.onmouseout  = function() { this.style.transform=''; this.style.boxShadow='0 4px 14px rgba(59,130,246,0.35)'; this.style.opacity='0.45'; };
+    const ic = btnSolicitar.querySelector('[data-btn-solicitar-icon]');
+    if (ic) ic.textContent = origIcon;
+    const lbl = btnSolicitar.querySelector('[data-btn-solicitar-label]');
+    if (lbl) lbl.textContent = origText.replace('Solicitar Confirmación', 'Reenviar Solicitud');
   }
 }
 
