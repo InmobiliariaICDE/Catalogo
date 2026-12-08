@@ -12404,7 +12404,7 @@ function abrirTarjetaCitaModal(citaId) {
               onmouseout="this.style.transform=''; this.style.boxShadow='${enPaso2 ? '0 4px 14px rgba(16,185,129,0.45)' : '0 4px 14px rgba(59,130,246,0.35)'}'; this.style.opacity='${yaSolicitada && !enPaso2 ? '0.45' : '1'}';"
             >
               <span data-btn-solicitar-icon="1" style="font-size:15px;">${enPaso2 ? '📩' : iconBtn}</span>
-              <span data-btn-solicitar-label="1">${enPaso2 ? 'Paso 2: Enviar Acuse al Cliente' : (yaSolicitada ? textBtn.replace('Solicitar Confirmación', 'Reenviar Solicitud') : textBtn)}</span>
+              <span data-btn-solicitar-label="1">${enPaso2 ? 'Paso 2: Enviar Recibido al Cliente' : (yaSolicitada ? textBtn.replace('Solicitar Confirmación', 'Reenviar Solicitud') : textBtn)}</span>
             </button>
             <button onclick="confirmarCitaSolicitada('${String(cita.id || '').trim().replace(/'/g,"\\'")}')"
               id="btnConfirmarCliente_${String(cita.id || '').trim().replace(/[^a-z0-9]/gi,'_')}"
@@ -12680,7 +12680,7 @@ function procesarAcusesAutomaticosWA(citasList) {
         body: JSON.stringify({ number: numLimpio, message: msgTexto })
       }).then(res => {
         if (res.ok) {
-          toast(`📩 Acuse automático enviado por WhatsApp a ${primera.cliente || numLimpio}`, 'success');
+          toast(`📩 Recibido automático enviado por WhatsApp a ${primera.cliente || numLimpio}`, 'success');
         } else {
           grupo.forEach(c => { delete acusesMap[String(c.id).trim()]; });
           localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap));
@@ -12722,7 +12722,7 @@ function enviarAcuseSolicitudManual(citaId) {
       body: JSON.stringify({ number: numLimpio, message: msgTexto })
     }).then(r => {
       if (r.ok) {
-        toast(`📩 Acuse enviado automáticamente a ${cita.cliente || waNumDest} ✓`, 'success');
+        toast(`📩 Recibido enviado automáticamente a ${cita.cliente || waNumDest} ✓`, 'success');
       } else {
         window.open(`https://api.whatsapp.com/send?phone=${waNumDest}&text=${encodeURIComponent(msgTexto)}`, '_blank');
       }
@@ -12731,7 +12731,7 @@ function enviarAcuseSolicitudManual(citaId) {
     });
   } else {
     window.open(`https://api.whatsapp.com/send?phone=${waNumDest}&text=${encodeURIComponent(msgTexto)}`, '_blank');
-    toast('📩 WhatsApp abierto para enviar el acuse al cliente', 'success');
+    toast('📩 WhatsApp abierto para enviar el recibido al cliente', 'success');
   }
 }
 
@@ -13110,7 +13110,7 @@ function solicitarConfirmacionAliado(citaId) {
     ? `al propietario (${nombreDestinatario ? nombreDestinatario + ' - ' : ''}${numLimpio})` 
     : `a ${nombreDestinatario} (${numLimpio})`;
   if (pasaAPaso2) {
-    toast(`✅ WhatsApp abierto ${toastLabel}. Ahora haz clic en "Paso 2: Enviar Acuse al Cliente"`, 'success');
+    toast(`✅ WhatsApp abierto ${toastLabel}. Ahora haz clic en "Paso 2: Enviar Recibido al Cliente"`, 'success');
   } else {
     toast(`✅ Solicitud enviada por WhatsApp ${toastLabel}`, 'success');
   }
@@ -13126,7 +13126,7 @@ function solicitarConfirmacionAliado(citaId) {
     btnSolicitar.style.cursor = 'pointer';
     btnSolicitar.style.transform = '';
     if (pasaAPaso2) {
-      btnSolicitar.title = 'Haz clic para abrir el WhatsApp del cliente y enviar el acuse de recibo';
+      btnSolicitar.title = 'Haz clic para abrir el WhatsApp del cliente y enviar el mensaje de recibido';
       btnSolicitar.style.background = 'linear-gradient(135deg,#10b981,#059669)';
       btnSolicitar.style.boxShadow = '0 4px 14px rgba(16,185,129,0.45)';
       btnSolicitar.style.opacity = '1';
@@ -13137,7 +13137,7 @@ function solicitarConfirmacionAliado(citaId) {
       const ic = btnSolicitar.querySelector('[data-btn-solicitar-icon]');
       if (ic) ic.textContent = '📩';
       const lbl = btnSolicitar.querySelector('[data-btn-solicitar-label]');
-      if (lbl) lbl.textContent = 'Paso 2: Enviar Acuse al Cliente';
+      if (lbl) lbl.textContent = 'Paso 2: Enviar Recibido al Cliente';
     } else {
       btnSolicitar.title = 'Solicitud ya enviada. Haz clic para reenviarla.';
       btnSolicitar.style.background = 'linear-gradient(135deg,#3b82f6,#1d4ed8)';
@@ -13201,7 +13201,7 @@ function enviarAcusePaso2(citaId) {
     localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap));
   } catch (e) {}
 
-  toast(`📩 WhatsApp abierto para enviar el acuse a ${cita.cliente || waNumCx}`, 'success');
+  toast(`📩 WhatsApp abierto para enviar el recibido a ${cita.cliente || waNumCx}`, 'success');
 
   const safeId = citaId.replace(/[^a-z0-9]/gi, '_');
   const btnSolicitar = document.getElementById('btnSolicitarAliado_' + safeId)
