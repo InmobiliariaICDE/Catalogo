@@ -4207,7 +4207,7 @@ html, body {
 
 <!-- MODAL TARJETA DE PRESENTACIÓN DE CITA -->
 <div class="modal-overlay" id="tarjetaCitaModal" onclick="if(event.target===this) closeModal('tarjetaCitaModal')">
-  <div class="modal-box" style="width:min(520px, 94%); padding: 0; overflow: hidden; border-radius: 20px; border: 1px solid rgba(212,168,75,0.35); background: #0e0d0b; box-shadow: 0 20px 60px rgba(0,0,0,0.85);">
+  <div class="modal-box" style="position: relative; width:min(520px, 94%); padding: 0; overflow: hidden; border-radius: 20px; border: 1px solid rgba(212,168,75,0.35); background: #0e0d0b; box-shadow: 0 20px 60px rgba(0,0,0,0.85);">
     <!-- Encabezado de la tarjeta -->
     <div style="padding: 16px 18px; background: linear-gradient(135deg, rgba(212,168,75,0.16) 0%, rgba(20,18,16,0.98) 100%); border-bottom: 1px solid rgba(212,168,75,0.25);">
       <!-- Row 1: Estado Badge + Botón Ver Ficha + X -->
@@ -4239,6 +4239,70 @@ html, body {
           ✏️ Editar Cita
         </button>
       </div>
+    </div>
+
+    <!-- ✅ OVERLAY RECORDATORIO PASO 2: ENVIAR RECIBIDO AL CLIENTE -->
+    <div id="tarjetaCitaAcuseOverlay" style="
+      display: none;
+      position: absolute; inset: 0;
+      background: linear-gradient(145deg, #0b1a10 0%, #0f2318 60%, #0b1a10 100%);
+      border-radius: inherit;
+      z-index: 50;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 40px 32px;
+      text-align: center;
+    ">
+      <button type="button" onclick="cerrarOverlayAcuseTarjetaCita()" aria-label="Cerrar" style="
+        position: absolute; top: 16px; right: 16px;
+        width: 36px; height: 36px; border-radius: 50%;
+        background: rgba(255,255,255,0.08);
+        border: 1px solid rgba(255,255,255,0.15);
+        color: #fff; font-size: 18px; font-weight: 600;
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer; transition: all 0.2s; z-index: 10;
+      " onmouseover="this.style.background='rgba(255,255,255,0.2)'; this.style.transform='scale(1.1)';" onmouseout="this.style.background='rgba(255,255,255,0.08)'; this.style.transform='none';">✕</button>
+
+      <div style="
+        width: 80px; height: 80px; border-radius: 50%;
+        background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+        display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 0 28px rgba(34,197,94,0.55), 0 0 0 10px rgba(34,197,94,0.14);
+      ">
+        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+      </div>
+
+      <div id="tarjetaCitaAcuseTitulo" style="font-size: 20px; font-weight: 800; color: #fff; letter-spacing: -0.02em; line-height: 1.25;">
+        ¡Solicitud enviada al aliado! 🏢
+      </div>
+
+      <div id="tarjetaCitaAcuseSubtitulo" style="font-size: 14px; color: #cbd5e1; max-width: 340px; line-height: 1.55;">
+        Recuerda enviar el mensaje de <strong style="color:#4ade80;">recibido</strong> al WhatsApp del cliente para confirmar que estamos gestionando su cita. 📲
+      </div>
+
+      <button type="button" id="btnOverlayEnviarAcuseCx" style="
+        margin-top: 6px;
+        padding: 13px 26px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+        border: none;
+        color: #fff;
+        font-size: 14.5px;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        box-shadow: 0 6px 26px rgba(34,197,94,0.55);
+        transition: all 0.2s;
+      " onmouseover="this.style.transform='scale(1.04)'; this.style.boxShadow='0 8px 32px rgba(34,197,94,0.75)';" onmouseout="this.style.transform='none'; this.style.boxShadow='0 6px 26px rgba(34,197,94,0.55)';">
+        <span>📩</span>
+        <span>Enviar Recibido al Cliente</span>
+      </button>
     </div>
   </div>
 </div>
@@ -12139,6 +12203,7 @@ function abrirTarjetaCitaModal(citaId) {
   const prop = buscarPropiedadGlobal(cita.codigo);
 
   // Estado badge
+  cerrarOverlayAcuseTarjetaCita();
   const estadoMap = {
     'agendada':       { text: 'Agendada', bg: 'rgba(212,168,75,0.18)', color: '#d4a84b', border: 'rgba(212,168,75,0.4)' },
     'realizada':      { text: 'Visitada', bg: 'rgba(34,197,94,0.18)', color: '#22c55e', border: 'rgba(34,197,94,0.4)' },
@@ -13095,9 +13160,26 @@ function solicitarConfirmacionAliado(citaId) {
     btnConfirmar.onmouseover = function() { this.style.transform='scale(1.02)'; this.style.boxShadow='0 6px 20px rgba(236,72,153,0.6)'; };
     btnConfirmar.onmouseout  = function() { this.style.transform=''; this.style.boxShadow='0 4px 14px rgba(236,72,153,0.45)'; };
   }
+
+  if (pasaAPaso2) {
+    const ov = document.getElementById('tarjetaCitaAcuseOverlay');
+    const tit = document.getElementById('tarjetaCitaAcuseTitulo');
+    const sub = document.getElementById('tarjetaCitaAcuseSubtitulo');
+    const btnOv = document.getElementById('btnOverlayEnviarAcuseCx');
+    if (tit) tit.textContent = esDirecta ? '¡Solicitud enviada al propietario! 👤' : `¡Solicitud enviada a ${nombreDestinatario}! 🏢`;
+    if (sub) sub.innerHTML = `Recuerda enviar el mensaje de <strong style="color:#4ade80;">recibido</strong> al WhatsApp de <strong style="color:#fff;">${cita.cliente || 'tu cliente'}</strong> para confirmar que estamos gestionando su cita. 📲`;
+    if (btnOv) btnOv.onclick = function() { enviarAcusePaso2(citaId); };
+    if (ov) ov.style.display = 'flex';
+  }
+}
+
+function cerrarOverlayAcuseTarjetaCita() {
+  const ov = document.getElementById('tarjetaCitaAcuseOverlay');
+  if (ov) ov.style.display = 'none';
 }
 
 function enviarAcusePaso2(citaId) {
+  cerrarOverlayAcuseTarjetaCita();
   citaId = String(citaId || '').trim();
   const cita = citas.find(c => c && String(c.id).trim() === citaId);
   if (!cita) { toast('No se encontró la cita', 'error'); return; }
