@@ -12205,11 +12205,22 @@ document.head.appendChild(schemaScript);
                                 });
                             }
 
-                            const catalogoURL = `https://icdeinmobiliaria.com/?ids=${idsArr.join(',')}`;
-
                             msg += `Me interesan las siguientes propiedades y me gustaría agendar una visita:\n\n`;
                             msg += `${lineasPropiedades.join('\n')}\n\n`;
-                            msg += `🔗 Mi catálogo personalizado:\n${catalogoURL}\n\n`;
+
+                            if (idsArr.length === 1) {
+                                const codUnico = String(idsArr[0] || "").trim();
+                                const propUnica = (typeof datos !== 'undefined') ? datos.find(d => String(d["Código"]).trim() === codUnico) : null;
+                                let urlIndividual = `https://icdeinmobiliaria.com/?ids=${codUnico}`;
+                                if (typeof generarSlugPropiedad === 'function' && (propUnica || codUnico)) {
+                                    const baseSlug = Object.assign({}, propUnica || { "Código": codUnico, "Nombre": "Inmueble" });
+                                    urlIndividual = `https://icdeinmobiliaria.com/propiedad/${generarSlugPropiedad(baseSlug)}.html`;
+                                }
+                                msg += `🔗 Ver inmueble:\n${urlIndividual}\n\n`;
+                            } else {
+                                const catalogoURL = `https://icdeinmobiliaria.com/?ids=${idsArr.join(',')}`;
+                                msg += `🔗 Mi catálogo personalizado:\n${catalogoURL}\n\n`;
+                            }
                         } else {
                             let nombreInmueble = "Inmueble";
                             let codInmueble = "";
@@ -12225,9 +12236,17 @@ document.head.appendChild(schemaScript);
                                 precioInmueble = document.getElementById("modalPrecio")?.textContent?.trim() || "";
                             }
 
+                            let urlIndividual = `https://icdeinmobiliaria.com/?ids=${codInmueble}`;
+                            if (typeof generarSlugPropiedad === 'function' && (inmuebleAgendarActual || codInmueble)) {
+                                const baseSlug = Object.assign({}, inmuebleAgendarActual || {});
+                                if (!baseSlug["Código"]) baseSlug["Código"] = codInmueble;
+                                if (!baseSlug["Nombre"]) baseSlug["Nombre"] = nombreInmueble;
+                                urlIndividual = `https://icdeinmobiliaria.com/propiedad/${generarSlugPropiedad(baseSlug)}.html`;
+                            }
+
                             msg += `Me interesan las siguientes propiedades y me gustaría agendar una visita:\n\n`;
                             msg += `✅${nombreInmueble} (Cód. ${codInmueble}) - ${precioInmueble}\n\n`;
-                            msg += `🔗 Mi catálogo personalizado:\nhttps://icdeinmobiliaria.com/?ids=${codInmueble}\n\n`;
+                            msg += `🔗 Ver inmueble:\n${urlIndividual}\n\n`;
                         }
 
                         msg += `Nombre completo:\n${nombre}\n`;
