@@ -216,6 +216,21 @@ html.is-logged-in #app { display: flex !important; flex-direction: column !impor
 .modal-overlay.active, .modal-overlay.open {display:flex !important;}
 #tarjetaCitaModal { align-items: center !important; justify-content: center !important; padding: 12px !important; }
 #tarjetaCitaModal .modal-box { margin: auto !important; border-radius: 20px !important; }
+@keyframes pulsePaso2Recibido {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.75), 0 4px 16px rgba(16, 185, 129, 0.45);
+    filter: brightness(1);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(34, 197, 94, 0), 0 6px 26px rgba(34, 197, 94, 0.85);
+    filter: brightness(1.16);
+    transform: scale(1.02);
+  }
+}
+.btn-paso2-pulse {
+  animation: pulsePaso2Recibido 1.25s ease-in-out infinite !important;
+}
 .modal-box{background:#09090b;border:1px solid var(--border);border-radius:24px;width:100%;max-width:500px;padding:30px;display:flex;flex-direction:column;box-shadow:0 30px 100px rgba(0,0,0,0.9);position:relative;}
 .modal-title{font-size:1.2rem;font-weight:700;color:var(--gold);margin-bottom:20px;display:flex;align-items:center;gap:10px;}
 
@@ -4284,7 +4299,7 @@ html, body {
         Recuerda enviar el mensaje de <strong style="color:#4ade80;">recibido</strong> al WhatsApp del cliente para confirmar que estamos gestionando su cita. 📲
       </div>
 
-      <button type="button" id="btnOverlayEnviarAcuseCx" style="
+      <button type="button" id="btnOverlayEnviarAcuseCx" class="btn-paso2-pulse" style="
         margin-top: 6px;
         padding: 13px 26px;
         border-radius: 14px;
@@ -12395,6 +12410,7 @@ function abrirTarjetaCitaModal(citaId) {
           <div style="display:flex; flex-direction:column; gap:8px;">
             <button onclick="${enPaso2 ? `enviarAcusePaso2('${citaIdEsc}')` : `solicitarConfirmacionAliado('${citaIdEsc}')`}"
               id="btnSolicitarAliado_${String(cita.id || '').trim().replace(/[^a-z0-9]/gi,'_')}"
+              class="${enPaso2 ? 'btn-paso2-pulse' : ''}"
               data-btn-solicitar-aliado="1"
               data-text-btn-orig="${textBtn.replace(/"/g, '&quot;')}"
               data-icon-btn-orig="${iconBtn}"
@@ -13146,11 +13162,13 @@ function solicitarConfirmacionAliado(citaId) {
       btnSolicitar.onclick = function() { enviarAcusePaso2(citaId); };
       btnSolicitar.onmouseover = function() { this.style.transform='scale(1.02)'; this.style.boxShadow='0 6px 20px rgba(16,185,129,0.6)'; this.style.opacity='1'; };
       btnSolicitar.onmouseout  = function() { this.style.transform=''; this.style.boxShadow='0 4px 14px rgba(16,185,129,0.45)'; this.style.opacity='1'; };
+      btnSolicitar.classList.add('btn-paso2-pulse');
       const ic = btnSolicitar.querySelector('[data-btn-solicitar-icon]');
       if (ic) ic.textContent = '📩';
       const lbl = btnSolicitar.querySelector('[data-btn-solicitar-label]');
       if (lbl) lbl.textContent = 'Paso 2: Enviar Recibido al Cliente';
     } else {
+      btnSolicitar.classList.remove('btn-paso2-pulse');
       btnSolicitar.title = 'Solicitud ya enviada. Haz clic para reenviarla.';
       btnSolicitar.style.background = 'linear-gradient(135deg,#3b82f6,#1d4ed8)';
       btnSolicitar.style.boxShadow = '0 4px 14px rgba(59,130,246,0.35)';
@@ -13224,6 +13242,7 @@ function enviarAcusePaso2(citaId) {
   const btnSolicitar = document.getElementById('btnSolicitarAliado_' + safeId)
     || document.querySelector('#tarjetaCitaBody [data-btn-solicitar-aliado]');
   if (btnSolicitar) {
+    btnSolicitar.classList.remove('btn-paso2-pulse');
     const origText = btnSolicitar.getAttribute('data-text-btn-orig') || 'Solicitar Confirmación';
     const origIcon = btnSolicitar.getAttribute('data-icon-btn-orig') || '🏢';
     btnSolicitar.title = 'Solicitud ya enviada. Haz clic para reenviarla.';
