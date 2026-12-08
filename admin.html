@@ -14708,6 +14708,95 @@ function verificarRecordatoriosDeTareasPendientes() {
   }
 }
 
+function obtenerNombreConfirmacionCita(cita, prop) {
+  const propInmob = prop
+    ? (prop['Inmobiliaria'] || prop['Inmobiliaria / Aliado'] || prop['inmobiliaria'] || prop['Inmob'] || prop['Aliado'] || cita.inmobiliaria || '').trim()
+    : (cita.inmobiliaria || '').trim();
+  const esDirecta = typeof esPropiedadDirectaICDE === 'function' ? esPropiedadDirectaICDE(prop, propInmob) : !propInmob;
+
+  if (esDirecta) {
+    const nombreProp = prop
+      ? (prop['Nombre del Propietario'] || prop['propietario'] || prop['Nombre del propietario'] || prop['PROPIETARIO'] || prop.owner || prop['Dueño'] || prop['dueño'] || '').trim()
+      : '';
+    return {
+      esDirecta: true,
+      etiquetaHablada: nombreProp ? `el dueño directo ${nombreProp}` : 'el dueño directo',
+      etiquetaVisual: nombreProp ? `Dueño directo: ${nombreProp}` : 'Dueño directo'
+    };
+  }
+
+  return {
+    esDirecta: false,
+    etiquetaHablada: `la inmobiliaria ${propInmob}`,
+    etiquetaVisual: `Inmobiliaria: ${propInmob}`
+  };
+}
+
+function verificarRecordatoriosCitasPorConfirmar() {
+  if (typeof citas === 'undefined' || !Array.isArray(citas)) return;
+  const gBtn = document.getElementById('geminiBtn');
+  if ((typeof isGeminiListening !== 'undefined' && isGeminiListening) || (gBtn && (gBtn.classList.contains('working') || gBtn.classList.contains('listening')))) {
+    return;
+  }
+
+  const pendientesPorConfirmar = citas.filter(c => c && c.estado === 'solicito_visita');
+  if (!pendientesPorConfirmar.length) return;
+
+  const ahora = new Date();
+  const horaActual = ahora.getHours();
+  if (horaActual < 8) return; // Fuera de horario laboral temprano
+
+  const offset = ahora.getTimezoneOffset();
+  const localToday = new Date(ahora.getTime() - (offset * 60 * 1000)).toISOString().slice(0, 10);
+  const turno = horaActual < 14 ? 'manana' : 'tarde'; // 2 veces al día: mañana (8:00-13:59) y tarde (14:00+)
+  const slotKey = `${localToday}_${turno}`;
+
+  let mem = {};
+  try {
+    mem = JSON.parse(localStorage.getItem('icde_citas_pend_conf_reminded') || '{}');
+  } catch (e) { mem = {}; }
+
+  // Limpiar registros de días anteriores para no crecer indefinidamente
+  Object.keys(mem).forEach(k => {
+    if (!k.startsWith(localToday + '_')) delete mem[k];
+  });
+
+  if (mem[slotKey]) return;
+
+  mem[slotKey] = true;
+  try {
+    localStorage.setItem('icde_citas_pend_conf_reminded', JSON.stringify(mem));
+  } catch (e) {}
+
+  // Recordar cada cita pendiente por confirmar de forma individual y secuencial
+  pendientesPorConfirmar.forEach((c, idx) => {
+    setTimeout(() => {
+      const prop = typeof buscarPropiedadGlobal === 'function' ? buscarPropiedadGlobal(c.codigo) : null;
+      const dest = obtenerNombreConfirmacionCita(c, prop);
+      const clienteNom = (c.cliente || c.nombre || 'el cliente').trim();
+      const propNom = prop ? (prop['Nombre'] || prop['nombre'] || `código ${c.codigo || ''}`).trim() : (c.codigo ? `código ${c.codigo}` : 'la propiedad');
+      const codTxt = c.codigo ? ` (Cód. ${c.codigo})` : '';
+
+      const horaNat = c.hora && typeof formatoHoraNatural === 'function' ? formatoHoraNatural(c.hora) : (c.hora || '');
+      const horaFmt = c.hora && typeof formatHoraStr12 === 'function' ? formatHoraStr12(c.hora) : (c.hora || '');
+      const fechaTxt = c.fecha || '';
+
+      const msgHablado = `Atencion, tienes una cita pendiente por confirmar con ${dest.etiquetaHablada} para el inmueble ${propNom}, con el cliente ${clienteNom}${fechaTxt ? `, el ${fechaTxt}` : ''}${horaNat ? ` ${horaNat}` : ''}.`;
+      const citaIdEsc = String(c.id || '').trim().replace(/'/g, "\\'");
+
+      const msgVisual = `⏳ <strong>Cita por Confirmar (${idx + 1}/${pendientesPorConfirmar.length}):</strong><br>
+        <strong>${dest.etiquetaVisual}</strong><br>
+        🏠 ${propNom}${codTxt}<br>
+        👤 Cliente: <strong>${clienteNom}</strong>${fechaTxt || horaFmt ? `<br><span style="font-size:11px; color:var(--gold);">📅 ${fechaTxt}${horaFmt ? ` · 🕒 ${horaFmt}` : ''}</span>` : ''}
+        <div style="margin-top:8px;">
+          <button class="btn btn-sm" onclick="abrirTarjetaCitaModal('${citaIdEsc}')" style="width:100%; padding:5px 10px; font-size:11px; font-weight:700; border-radius:6px; background:linear-gradient(135deg,#ec4899,#be185d); color:#fff; border:none; cursor:pointer;">⚡ Abrir Tarjeta de Cita</button>
+        </div>`;
+
+      triggerMascotReminder(msgVisual, msgHablado, 11000);
+    }, idx * 12000);
+  });
+}
+
 function triggerMascotReminder(msgVisual, msgHablado, duration = 15000) {
   showGeminiSpeechBubble(msgVisual, duration);
   
@@ -14974,6 +15063,16 @@ function initGeminiIdleActions() {
   setTimeout(() => {
     verificarRecordatoriosDeTareasPendientes();
   }, 8000);
+
+  // Background check for pending confirmation appointments (2 times a day: morning & afternoon)
+  setInterval(() => {
+    verificarRecordatoriosCitasPorConfirmar();
+  }, 60000);
+
+  // Initial check for pending confirmation appointments after 12 seconds
+  setTimeout(() => {
+    verificarRecordatoriosCitasPorConfirmar();
+  }, 12000);
 
   // First user interaction welcome
   let firstInteractionDone = false;
