@@ -14732,6 +14732,22 @@ function obtenerNombreConfirmacionCita(cita, prop) {
   };
 }
 
+function formatoFechaNatural(fechaStr) {
+  if (!fechaStr) return '';
+  const iso = typeof getFechaISO === 'function' ? getFechaISO(fechaStr) : String(fechaStr).trim().slice(0, 10);
+  const parts = iso.split('-');
+  if (parts.length !== 3) return String(fechaStr);
+  const y = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  const d = parseInt(parts[2], 10);
+  if (isNaN(y) || isNaN(m) || isNaN(d)) return String(fechaStr);
+
+  const dObj = new Date(y, m - 1, d);
+  const diasSem = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  return `${diasSem[dObj.getDay()]} ${d} de ${meses[dObj.getMonth()]} de ${y}`;
+}
+
 function verificarRecordatoriosCitasPorConfirmar(force = false) {
   if (typeof citas === 'undefined' || !Array.isArray(citas)) return;
   if (window._citasPorConfirmarEnCola) return;
@@ -14784,15 +14800,16 @@ function verificarRecordatoriosCitasPorConfirmar(force = false) {
 
       const horaNat = c.hora && typeof formatoHoraNatural === 'function' ? formatoHoraNatural(c.hora) : (c.hora || '');
       const horaFmt = c.hora && typeof formatHoraStr12 === 'function' ? formatHoraStr12(c.hora) : (c.hora || '');
-      const fechaTxt = c.fecha || '';
+      const fechaNat = c.fecha ? formatoFechaNatural(c.fecha) : '';
+      const fechaVisual = fechaNat ? fechaNat.charAt(0).toUpperCase() + fechaNat.slice(1) : '';
 
-      const msgHablado = `Atencion, tienes una cita pendiente por confirmar con ${dest.etiquetaHablada} para el inmueble ${propNom}, con el cliente ${clienteNom}${fechaTxt ? `, el ${fechaTxt}` : ''}${horaNat ? ` ${horaNat}` : ''}.`;
+      const msgHablado = `Atencion, tienes una cita pendiente por confirmar con ${dest.etiquetaHablada} para el inmueble ${propNom}, con el cliente ${clienteNom}${fechaNat ? `, el ${fechaNat}` : ''}${horaNat ? ` ${horaNat}` : ''}.`;
       const citaIdEsc = String(c.id || '').trim().replace(/'/g, "\\'");
 
       const msgVisual = `⏳ <strong>Cita por Confirmar (${idx + 1}/${pendientesPorConfirmar.length}):</strong><br>
         <strong>${dest.etiquetaVisual}</strong><br>
         🏠 ${propNom}${codTxt}<br>
-        👤 Cliente: <strong>${clienteNom}</strong>${fechaTxt || horaFmt ? `<br><span style="font-size:11px; color:var(--gold);">📅 ${fechaTxt}${horaFmt ? ` · 🕒 ${horaFmt}` : ''}</span>` : ''}
+        👤 Cliente: <strong>${clienteNom}</strong>${fechaVisual || horaFmt ? `<br><span style="font-size:11px; color:var(--gold);">📅 ${fechaVisual}${horaFmt ? ` · 🕒 ${horaFmt}` : ''}</span>` : ''}
         <div style="margin-top:8px;">
           <button class="btn btn-sm" onclick="abrirTarjetaCitaModal('${citaIdEsc}')" style="width:100%; padding:5px 10px; font-size:11px; font-weight:700; border-radius:6px; background:linear-gradient(135deg,#ec4899,#be185d); color:#fff; border:none; cursor:pointer;">⚡ Abrir Tarjeta de Cita</button>
         </div>`;
