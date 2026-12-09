@@ -442,20 +442,20 @@ $('#fab').onclick=()=>{const m=modal('<h3>¿Qué quieres agregar?</h3><button cl
 const MT={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml'};
 const ik=i=>i.name+'|'+JSON.stringify(i.geom);
 $('#bi').onclick=()=>$('#fi').click();
-$('#fi').onchange=async x=>{const fs=[...x.target.files];x.target.value='';if(!fs.length)return;await snapshot('antes de importar');let add=0,dup=0;const bad=[];
+$('#fi').onchange=async x=>{const fs=[...x.target.files];x.target.value='';if(!fs.length)return;await snapshot('antes de importar');let add=0,dup=0,upd=0;const bad=[];
  for(const f of fs)try{const n=f.name.toLowerCase();
-  if(n.endsWith('.json')){const j=JSON.parse(await f.text());if(!Array.isArray(j.items))throw 0;const have=new Set(S.items.map(i=>i.id));for(const it of j.items)if(!have.has(it.id)){S.items.push(it);add++}else dup++;Object.assign(S.styles,j.styles||{});for(const k in j.files||{})if(!S.files[k])S.files[k]=j.files[k]}
+  if(n.endsWith('.json')){const j=JSON.parse(await f.text());if(Array.isArray(j.items)){const have=new Set(S.items.map(i=>i.id));for(const it of j.items)if(!have.has(it.id)){S.items.push(it);add++}else dup++;Object.assign(S.styles,j.styles||{});for(const k in j.files||{})if(!S.files[k])S.files[k]=j.files[k]}else if(j&&typeof j==='object'){const bk=j.byKey||{},bu=j.byUrl||j;for(const it of S.items){const k=it.ok||ik(it);if(bk[k]&&!(it.photos||[]).some(p=>p.data)){it.photos=bk[k].map(d=>({data:d}));upd++;continue}let chg=false;it.photos=(it.photos||[]).map(p=>{if(p.data||!p.url)return p;const d=bu[p.url]||bu[p.url.replace(/&amp;/g,'&')];if(d){chg=true;return{data:d}}return p});if(chg)upd++}}else throw 0}
   else{let xml,zf={};
    if(n.endsWith('.kmz')){const z=await JSZip.loadAsync(f),ns=Object.keys(z.files).filter(k=>!z.files[k].dir),kn=ns.find(k=>k.toLowerCase()==='doc.kml')||ns.find(k=>/\.kml$/i.test(k));if(!kn)throw 0;xml=await z.file(kn).async('string');
     for(const k of ns)if(k!==kn&&!/\.kml$/i.test(k))zf[k]='data:'+(MT[k.split('.').pop().toLowerCase()]||'application/octet-stream')+';base64,'+await z.file(k).async('base64')}
    else xml=await f.text();
    const r=parseKML(xml);Object.assign(S.styles,r.styles);
    for(const s of Object.values(r.styles))for(const m of s.matchAll(/<href>([^<]+)<\/href>/g))if(zf[m[1]])S.files[m[1]]=zf[m[1]];
-   const keys=new Set(S.items.filter(i=>i.layer==='Importados'||i.layer==='Editados').map(i=>i.ok||ik(i)));
-   for(const it of r.items){it.photos=it.photos.map(p=>!/^(https?:|data:)/i.test(p.url)&&zf[p.url]?{data:zf[p.url]}:p);const k=ik(it);if(keys.has(k)){dup++;continue}keys.add(k);it.ok=k;S.items.push(it);add++}}
+   const byK=new Map();for(const i of S.items)if(i.layer==='Importados'||i.layer==='Editados')byK.set(i.ok||ik(i),i);
+   for(const it of r.items){it.photos=it.photos.map(p=>!/^(https?:|data:)/i.test(p.url)&&zf[p.url]?{data:zf[p.url]}:p);const k=ik(it),ex=byK.get(k);if(ex){if(it.photos.some(p=>p.data)&&!ex.photos.some(p=>p.data)){ex.photos=it.photos.concat(ex.photos.filter(p=>p.data));upd++}else dup++;continue}byK.set(k,it);it.ok=k;S.items.push(it);add++}}
  }catch(_){bad.push(f.name)}
  S.items.forEach(unify);save();$('#fl').value='all';render();fit();
- toast(`Importados: ${add}`+(dup?` · ya existían: ${dup}`:'')+(bad.length?` · con error: ${bad.join(', ')}`:''))};
+ toast(`Importados: ${add}`+(upd?` · fotos actualizadas: ${upd}`:'')+(dup?` · ya existían: ${dup}`:'')+(bad.length?` · con error: ${bad.join(', ')}`:''))};
 
 /* ===== Exportar ===== */
 const SC={today:'hoy',week:'semana',month:'mes',imp:'importados',ed:'editados',all:'todo',pick:'capas'};
