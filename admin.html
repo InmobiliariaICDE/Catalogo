@@ -7712,7 +7712,10 @@ async function cargarProps(){
     let data = null;
     try {
       const urlBusca = APPS_SCRIPT_URL + "&t=" + Date.now();
-      const resBusca = await fetch(urlBusca, { cache: 'no-store' });
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 10000);
+      const resBusca = await fetch(urlBusca, { cache: 'no-store', signal: ctrl.signal });
+      clearTimeout(tid);
       if (resBusca.ok) {
         data = await resBusca.json();
       }
