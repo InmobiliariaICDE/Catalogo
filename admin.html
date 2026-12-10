@@ -5704,7 +5704,7 @@ function buildFiltrosBar(containerId, pfx, initVals){
         </div>
       </div>
       <div id="mapaContenedor_${pfx}" style="position: relative;">
-        <iframe id="iframeBarridos_${pfx}" data-src="barridos.html?embed=1&v=8" onload="actualizarPinesMapa('${pfx}', true)" title="Mapa de Barridos ICDE" style="width:100%; height:100%; border:0; border-radius:12px; display:block; background:#f1f5f4;"></iframe>
+        <iframe id="iframeBarridos_${pfx}" data-src="barridos.html?embed=1&v=9" onload="actualizarPinesMapa('${pfx}', true)" title="Mapa de Barridos ICDE" style="width:100%; height:100%; border:0; border-radius:12px; display:block; background:#f1f5f4;"></iframe>
       </div>
     </div>`;
 
@@ -7780,9 +7780,14 @@ async function cargarProps(){
     allProps = remoteProps.map(p => {
       const custom = customMap.get(p['Código']);
       if (custom) {
-        // Merge inteligente: solo sobreescribir campos no vacíos
         const merged = { ...p };
+        const pLat = parseFloat(String(p['Latitud'] || '').replace(',', '.'));
+        const pLng = parseFloat(String(p['Longitud'] || '').replace(',', '.'));
+        const remoteHasCoords = !isNaN(pLat) && !isNaN(pLng) && pLat !== 0 && pLng !== 0;
+        const customCoordsFresh = custom._coordsUpdatedAt && (Date.now() - custom._coordsUpdatedAt) < 15000;
         for (const [key, val] of Object.entries(custom)) {
+          if (key === '_coordsUpdatedAt') continue;
+          if ((key === 'Latitud' || key === 'Longitud') && remoteHasCoords && !customCoordsFresh) continue;
           if (val !== '' && val !== null && val !== undefined) {
             merged[key] = val;
           }
@@ -7790,6 +7795,13 @@ async function cargarProps(){
         return merged;
       }
       return p;
+    });
+
+    // Notificar a los mapas embebidos que se recargaron datos de la matriz
+    document.querySelectorAll('iframe[id^="iframeBarridos_"]').forEach(ifr => {
+      if (ifr.contentWindow && ifr.getAttribute('src')) {
+        try { ifr.contentWindow.postMessage({ type: 'refreshCasas' }, '*'); } catch(e) {}
+      }
     });
 
     // Agregar las propiedades nuevas creadas desde el admin que no están en remoteProps
@@ -11028,14 +11040,26 @@ window.addEventListener('message', ev => {
     allProps[idx]['Longitud'] = lng;
     const customProps = JSON.parse(localStorage.getItem('icde_custom_props') || '[]');
     const cIdx = customProps.findIndex(x => String(x['Código'] || '').trim() === cod);
-    const updated = { ...allProps[idx] };
+    const updated = { ...allProps[idx], _coordsUpdatedAt: Date.now() };
     if (cIdx >= 0) customProps[cIdx] = updated;
     else customProps.push(updated);
     localStorage.setItem('icde_custom_props', JSON.stringify(customProps));
+    if (typeof renderPropsGrid === 'function') renderPropsGrid();
   }
+  // Sincronizar otros iframes de mapa si hubiera más de uno abierto
+  document.querySelectorAll('iframe[id^="iframeBarridos_"]').forEach(ifr => {
+    if (ifr.contentWindow && ifr.contentWindow !== ev.source && ifr.getAttribute('src')) {
+      try { ifr.contentWindow.postMessage({ type: 'updatePropCoords', codigo: cod, lat, lng }, '*'); } catch(e) {}
+    }
+  });
 });
 async function syncCoords(codigo, lat, lng) {
   const baseUrl = APPS_SCRIPT_URL.split('?')[0]; // quitar ?action=getData
+  document.querySelectorAll('iframe[id^="iframeBarridos_"]').forEach(ifr => {
+    if (ifr.contentWindow && ifr.getAttribute('src')) {
+      try { ifr.contentWindow.postMessage({ type: 'updatePropCoords', codigo: String(codigo || '').trim(), lat: String(lat || '').trim(), lng: String(lng || '').trim() }, '*'); } catch(e) {}
+    }
+  });
   try {
     await fetch(baseUrl, {
       method: 'POST',
@@ -19193,7 +19217,7 @@ function toggleMapa(pfx) {
     container.classList.add('open');
     const ifr = document.getElementById(`iframeBarridos_${pfx}`);
     if (ifr && !ifr.getAttribute('src')) {
-      ifr.setAttribute('src', ifr.getAttribute('data-src') || 'barridos.html?embed=1&v=8');
+      ifr.setAttribute('src', ifr.getAttribute('data-src') || 'barridos.html?embed=1&v=9');
     } else if (ifr) {
       actualizarPinesMapa(pfx, true);
     }

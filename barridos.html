@@ -95,6 +95,9 @@ details{margin-bottom:10px}summary{cursor:pointer;font-weight:600;color:var(--pd
 .mm-tbl a{color:#1a73e8;text-decoration:none}.mm-tbl a:hover{text-decoration:underline}
 .mm-ft{display:flex;align-items:center;justify-content:space-between;padding:8px 14px 10px;border-top:1px solid #e8eaed;background:#fff;font-size:12px;color:#5f6368}
 .mm-ft a{color:#1a73e8;text-decoration:none;font-weight:500}.mm-ft a:hover{text-decoration:underline}
+.mm-actions{display:flex;gap:6px;padding:6px 14px 8px;border-top:1px solid #e8eaed;background:#f8fafc}
+.mm-act-btn{flex:1;padding:6px 8px;font-size:11.5px;font-weight:600;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#0f766e;cursor:pointer;text-align:center}
+.mm-act-btn:hover{background:#f0fdfa;border-color:#0f766e}
 body.embed #lpanel{display:none!important}
 body.embed #mw .map-q-wrap{position:absolute;top:10px;left:54px;z-index:900;width:min(340px,calc(100% - 110px))}
 body.embed #mw .map-q-wrap input{margin:0;background:#fff;border:1px solid #dadce0;border-radius:8px;padding:9px 12px;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
@@ -296,7 +299,7 @@ function isItemHidden(it){
 function isMatrizHidden(b){return hideKeys.has('f:barrios')||hideKeys.has('b:'+b)||hideKeys.has('m:'+b)}
 function baseVisible(){const f=$('#fl').value,q=_qAddrMode?'':$('#q').value.toLowerCase();return S.items.filter(i=>!dupOld(i)&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!adminFilterCodes||i.geom.t!=='Point'||adminFilterCodes.has(codeOf(i.name)))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
 function visible(){return baseVisible().filter(i=>!isItemHidden(i))}
-function renderCasasMap(){
+function renderCasasMap(reopenId){
  if(typeof casas==='undefined')return;
  casas.clearLayers();const q=_qAddrMode?'':$('#q').value.toLowerCase(),f=$('#fl').value;
  if(f!=='all')return;
@@ -304,9 +307,12 @@ function renderCasasMap(){
   if(isMatrizHidden(m.barrio))continue;
   if(adminFilterCodes&&!adminFilterCodes.has(ck(m.p)))continue;
   if(q&&!m.search.includes(q))continue;
-  const mk=L.marker(m.c,{icon:pinIcon(m.title,1),zIndexOffset:500}).bindTooltip(m.tip).bindPopup(casaPop(m.p,m.c),{className:'mm-pop',maxWidth:350,minWidth:320});
-  mk.on('click',()=>{selM=m.id;if(sel)closeEd();else renderTree()});
+  const isSel=selM===m.id;
+  const mk=L.marker(m.c,{icon:pinIcon(m.title,1),zIndexOffset:isSel?2000:500}).bindTooltip(m.tip).bindPopup(()=>casaPop(m.p,m.c,m.id),{className:'mm-pop',maxWidth:350,minWidth:320});
+  mk.on('click',()=>{if(mode){map.fire('click',{latlng:mk.getLatLng()});return}selM=m.id;if(sel)closeEd();else renderTree()});
   mk.addTo(casas);m.mk=mk;
+  if(isSel&&mk._icon)mk._icon.classList.add('selpin');
+  if(reopenId&&reopenId===m.id)setTimeout(()=>mk.openPopup(),40);
  }
 }
 function fitAdminFilter(){
@@ -316,10 +322,26 @@ function fitAdminFilter(){
  else if(pts.length>1)map.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:16});
 }
 window.addEventListener('message',ev=>{
- if(!ev.data||ev.data.type!=='adminFilter')return;
- adminFilterCodes=ev.data.hasActiveFilter?new Set((ev.data.codes||[]).map(c=>String(c).replace(/\D/g,'')||String(c).trim())):null;
- render();
- if(adminFilterCodes)fitAdminFilter();
+ if(!ev.data)return;
+ if(ev.data.type==='adminFilter'){
+  adminFilterCodes=ev.data.hasActiveFilter?new Set((ev.data.codes||[]).map(c=>String(c).replace(/\D/g,'')||String(c).trim())):null;
+  render();
+  if(adminFilterCodes)fitAdminFilter();
+ }else if(ev.data.type==='updatePropCoords'){
+  const cod=String(ev.data.codigo||'').replace(/\D/g,'')||String(ev.data.codigo||'').trim();
+  const lat=num(ev.data.lat),lng=num(ev.data.lng);
+  if(!cod||lat===null||lng===null)return;
+  const m=MCASAS.find(o=>ck(o.p)===cod);
+  if(m){
+   m.c=[lat,lng];m.p['Latitud']=String(lat);m.p['Longitud']=String(lng);
+   m.barrio=matchBarrioName(m.p['Barrio'],m.c);
+   render();
+  }else{
+   loadCasas(false);
+  }
+ }else if(ev.data.type==='refreshCasas'){
+  loadCasas(false);
+ }
 });
 function renderTree(){
  const f=$('#fl').value,q=$('#q').value.toLowerCase(),v=baseVisible();
@@ -374,7 +396,7 @@ function renderTree(){
  }
  $('#ul').innerHTML=html;
 }
-function render(){assignBarrios();fillFilter();grp.clearLayers();LY={};const v=visible();
+function render(reopenId){assignBarrios();fillFilter();grp.clearLayers();LY={};const v=visible();
  for(const it of v){const g=it.geom;let l;
   if(g.t==='Point')l=L.marker(ll(g.c),{icon:pinIcon(it.name||'(sin nombre)')});
   else if(g.t==='LineString')l=L.polyline(g.c.map(ll),{color:scol(it),weight:3});
@@ -382,7 +404,7 @@ function render(){assignBarrios();fillFilter();grp.clearLayers();LY={};const v=v
   l.on('click',x=>{if(mode){map.fire('click',x);return}L.DomEvent.stopPropagation(x);select(it.id)});
   if(g.t==='Point')l.bindTooltip(it.name||'(sin nombre)');grp.addLayer(l);LY[it.id]=l}
  if(sel&&LY[sel]){const l=LY[sel];if(get(sel).geom.t==='Point'){l.setZIndexOffset(2000);if(l._icon)l._icon.classList.add('selpin')}else{l.setStyle({weight:6});l.bringToFront()}}
- renderCasasMap();renderTree();placeLabels()}
+ renderCasasMap(reopenId);renderTree();placeLabels()}
 function fit(){const a=Object.values(LY);if(!a.length)return;const b=L.featureGroup(a).getBounds();if(b.isValid())map.fitBounds(b,{padding:[30,30]})}
 function select(id){selM=null;sel=id;const it=get(id);if(it){const c=folderCat(it);openKeys.add('f:'+c);hideKeys.delete('f:'+c);if(c==='barrios'&&it._barrio){openKeys.add('b:'+it._barrio);hideKeys.delete('b:'+it._barrio)}}edit(id);render();const l=LY[id];if(l)it.geom.t==='Point'?map.setView(l.getLatLng(),Math.max(map.getZoom(),16)):map.fitBounds(l.getBounds(),{maxZoom:17})}
 function closeEd(){sel=null;ESid=null;$('#panel').hidden=true;document.body.classList.remove('ed-open');setTimeout(()=>map.invalidateSize(),40);render()}
@@ -545,6 +567,7 @@ $('#ev').oninput=x=>{const it=get(sel),t=x.target;if(!it)return;
  else if(t.id==='la'||t.id==='lo'){const a=parseFloat($('#la').value),o=parseFloat($('#lo').value);if(Math.abs(a)<=90&&Math.abs(o)<=180)it.geom.c=[o,a]}
  else return;touch(it)};
 $('#ev').onchange=x=>{const t=x.target,it=get(sel);if(it&&t.dataset.m==='area'&&/^[\d.,]+$/.test(t.value.trim())){t.value=t.value.trim()+' m2';setv(it,t.dataset.k,t.value);touch(it)}
+ if(it&&(t.id==='la'||t.id==='lo')&&it.geom.t==='Point'){const a=parseFloat($('#la').value),o=parseFloat($('#lo').value);if(Math.abs(a)<=90&&Math.abs(o)<=180){it.geom.c=[o,a];touch(it);syncItemCoordsToMatriz(it)}}
  if(it&&(t.id==='pf'||t.id==='pg')&&t.files.length)addPhotos(it,[...t.files])};
 async function addPhotos(it,fs){for(const f of fs)try{it.photos.push({data:await shrink(f)})}catch(_){toast('No se pudo leer una foto')}touch(it);edit(it.id)}
 $('#ev').onclick=async x=>{const b=x.target.closest('button'),it=get(sel);if(!b||!it)return;const id=b.id,c=b.classList;
@@ -555,7 +578,7 @@ $('#ev').onclick=async x=>{const b=x.target.closest('button'),it=get(sel);if(!b|
  else if(c.contains('x')){b.parentNode.remove();syncExtras(it);touch(it)}
  else if(c.contains('px')){const i=+b.dataset.i,ph=it.photos.splice(i,1)[0];touch(it);edit(it.id);toast('Foto quitada','Deshacer',()=>{it.photos.splice(i,0,ph);touch(it);edit(it.id)})}
  else if(id==='pc')$('#pf').click();else if(id==='pa')$('#pg').click();
- else if(id==='gp')gps(p=>{it.geom.c=p;touch(it);select(it.id)});
+ else if(id==='gp')gps(p=>{it.geom.c=p;touch(it);syncItemCoordsToMatriz(it);select(it.id)});
  else if(id==='mv'){$('#panel').classList.remove('big');touch(it);mode=it.geom.t==='Point'?{k:'move',id:it.id}:{k:'draw',t:it.geom.t,pts:[],id:it.id};bar()}
  else if(id==='dl'){it.deleted=Date.now();touch(it);closeEd();toast('Movido a la papelera','Deshacer',()=>{delete it.deleted;save();render()})}
  else if(id==='rs'){delete it.deleted;it.updated=Date.now();save();closeEd();$('#fl').value='all';render()}
@@ -568,13 +591,14 @@ $('#lhd').onclick=()=>$('#lpanel').classList.toggle('big');
 function newItem(geom){const it={id:uid(),name:'Nuevo '+TN[geom.t].toLowerCase(),attrs:F.filter(f=>!f.more).map(f=>({k:f.k,v:''})),notes:'',photos:[],geom,layer:bogDate(),folder:'',created:new Date().toISOString(),color:'#2563eb',styleUrl:'',inline:''};S.items.push(it);save();$('#q').value='';$('#fl').value='all';nf=it.id;select(it.id)}
 function drawTmp(){tmp.clearLayers();if(!mode||mode.k!=='draw')return;const p=mode.pts.map(ll);mode.pts.forEach(c=>tmp.addLayer(L.circleMarker(ll(c),{radius:5,color:'#2563eb'})));if(p.length>1)tmp.addLayer(L.polyline(mode.t==='Polygon'&&p.length>2?[...p,p[0]]:p,{color:'#2563eb',dashArray:'5 5'}))}
 function bar(){const b=$('#bar');drawTmp();if(!mode){b.hidden=true;return}b.hidden=false;
- b.innerHTML=(mode.k==='draw'?`<span>${mode.pts.length} puntos</span><button id="bu">↩</button><button class="p" id="bf">Terminar</button>`:'<span>Toca el mapa</span>')+'<button id="bc">Cancelar</button>';
- $('#bc').onclick=()=>{const id=mode.id;mode=null;bar();if(id)select(id)};
+ b.innerHTML=(mode.k==='draw'?`<span>${mode.pts.length} puntos</span><button id="bu">↩</button><button class="p" id="bf">Terminar</button>`:mode.k==='moveM'?'<span>Toca el mapa para nueva ubicación</span>':'<span>Toca el mapa</span>')+'<button id="bc">Cancelar</button>';
+ $('#bc').onclick=()=>{const id=mode.id,k=mode.k;mode=null;bar();if(k==='moveM'){const m=MCASAS.find(o=>o.id===id);if(m&&m.mk)m.mk.openPopup()}else if(id)select(id)};
  if(mode.k==='draw'){$('#bu').onclick=()=>{mode.pts.pop();bar()};$('#bf').onclick=()=>{const n=mode.t==='Polygon'?3:2;if(mode.pts.length<n)return toast('Faltan puntos (mínimo '+n+')');
   const g=mode.t==='Polygon'?{t:'Polygon',c:[[...mode.pts,mode.pts[0]]]}:{t:'LineString',c:mode.pts},id=mode.id;mode=null;bar();if(id){const it=get(id);it.geom=g;touch(it);select(id)}else newItem(g)}}}
 map.on('click',x=>{if(!mode)return;const c=[+x.latlng.lng.toFixed(7),+x.latlng.lat.toFixed(7)];
  if(mode.k==='pt'){mode=null;bar();newItem({t:'Point',c})}
- else if(mode.k==='move'){const it=get(mode.id);it.geom={t:'Point',c};touch(it);mode=null;bar();select(it.id)}
+ else if(mode.k==='move'){const it=get(mode.id);it.geom={t:'Point',c};touch(it);syncItemCoordsToMatriz(it);mode=null;bar();select(it.id)}
+ else if(mode.k==='moveM'){const id=mode.id;mode=null;bar();updateMatrizCoords(id,c[1],c[0])}
  else{mode.pts.push(c);bar()}});
 $('#fab').onclick=()=>{const m=modal('<h3>¿Qué quieres agregar?</h3><button class="opt p" id="a0">📍 Punto en mi ubicación actual</button><button class="opt" id="a1">👆 Punto: tocar en el mapa</button><button class="opt" id="a2">〰️ Línea</button><button class="opt" id="a3">⬠ Polígono</button><button class="cl">Cerrar</button>');
  const go=m2=>{m.remove();if(sel)closeEd();mode=m2;bar()};
@@ -643,13 +667,49 @@ async function seedMap(){
  }catch(_){return 0}
  return add}
 
-/* ===== Casas del Google Sheet (capa de solo lectura) =====
-   Lee la acción getMapPoints / getData del Apps Script del catálogo.
-   Toda casa con Latitud y Longitud aparece como punto en su barrio -> Matriz. */
+/* ===== Casas del Google Sheet (sincronización bidireccional con Matriz) =====
+   Lee getMapPoints / getData y guarda cambios con action=saveCoords. */
 const SHEET_BASE='https://script.google.com/macros/s/AKfycbxki98uXR_fXbFCPynfzvQN5ibiwQY23zKpLkLKTL7A26GlipdC20oQTKOrUwAMeIJ2gw/exec';
+let SHEET_CODES=new Set(),_lastCasasFetch=0;
 async function fetchCasas(){const j=a=>fetch(SHEET_BASE+'?action='+a+'&t='+Date.now()).then(r=>r.json());
  try{const d=await j('getMapPoints');if(Array.isArray(d))return d}catch(_){}
  const d=await j('getData');if(!Array.isArray(d))throw 0;fetchCasas.fb=1;return d}
+async function saveCoordsToSheet(codigo,lat,lng){
+ const cod=String(codigo||'').trim(),la=String(lat),lo=String(lng);
+ if(!cod)return;
+ if(window.parent&&window.parent!==window){
+  try{window.parent.postMessage({type:'coordsUpdated',codigo:cod,lat:la,lng:lo},'*')}catch(_){}
+ }
+ try{
+  const res=await fetch(SHEET_BASE,{method:'POST',body:JSON.stringify({action:'saveCoords',codigo:cod,lat:la,lng:lo})});
+  const txt=await res.text();
+  try{const j=JSON.parse(txt);if(j&&j.success===false){toast('⚠️ Error matriz: '+(j.error||'no guardado'));return}}catch(_){}
+  toast('✓ Coordenadas guardadas en la matriz ('+cod+')');
+ }catch(_){toast('⚠️ No se pudo conectar con la matriz')}
+}
+function syncItemCoordsToMatriz(it){
+ if(!it||!it.geom||it.geom.t!=='Point')return;
+ const cod=codeOf(it.name);if(!cod)return;
+ const lat=it.geom.c[1],lng=it.geom.c[0];
+ const m=MCASAS.find(o=>ck(o.p)===cod);
+ if(m){m.c=[lat,lng];m.p['Latitud']=String(lat);m.p['Longitud']=String(lng);m.barrio=matchBarrioName(m.p['Barrio'],m.c);render()}
+ if(m||SHEET_CODES.has(cod))saveCoordsToSheet(cod,lat,lng);
+}
+window.updateMatrizCoords=(mid,lat,lng)=>{
+ const m=MCASAS.find(o=>o.id===mid);if(!m)return;
+ const la=+Number(lat).toFixed(7),lo=+Number(lng).toFixed(7);
+ if(isNaN(la)||isNaN(lo)||Math.abs(la)>90||Math.abs(lo)>180)return toast('Coordenadas inválidas');
+ m.c=[la,lo];m.p['Latitud']=String(la);m.p['Longitud']=String(lo);
+ m.barrio=matchBarrioName(m.p['Barrio'],m.c);
+ selM=m.id;hideKeys.delete('f:barrios');hideKeys.delete('b:'+m.barrio);hideKeys.delete('m:'+m.barrio);
+ render(m.id);
+ saveCoordsToSheet(String(m.p['Código']||ck(m.p)).trim(),la,lo);
+};
+window.moveMatrizPin=mid=>{
+ const m=MCASAS.find(o=>o.id===mid);if(!m)return;
+ map.closePopup();if(sel)closeEd();
+ selM=mid;mode={k:'moveM',id:mid};bar();
+};
 const casas=L.layerGroup().addTo(map);LC.addOverlay(casas,'🏠 Casas del Sheet');
 let dupIds=new Set();
 const codeOf=s=>{const m=String(s||'').match(/^\s*(\d+)/);return m?m[1]:''};
@@ -661,7 +721,7 @@ const fmtName=p=>{const cod=String(p['Código']||'').trim(),t=nz(p['Tipo de inmu
 const ck=p=>{const s=String(p['Código']||'').trim();return s.replace(/\D/g,'')||s};
 const _mmImgs={};
 window.mmNav=(k,d)=>{const a=_mmImgs[k];if(!a||a.length<2)return;const im=document.getElementById('mm-img-'+k),ct=document.getElementById('mm-cnt-'+k);if(!im)return;let i=(+(im.dataset.i||0)+d+a.length)%a.length;im.dataset.i=i;im.src=a[i].replace(/=w\d+$/,'=w600');if(ct)ct.textContent=`${i+1} de ${a.length}`};
-function casaPop(p,c){const k=ck(p)||('x'+Math.round(c[0]*1e5));const imgs=String(p['Imagenes']||'').split('|').map(u=>u.trim()).filter(u=>/^https?:/.test(u));if(imgs.length)_mmImgs[k]=imgs;const g=v=>H(v||'');
+function casaPop(p,c,mid){const k=ck(p)||('x'+Math.round(c[0]*1e5)),id=mid||('m_'+k);const imgs=String(p['Imagenes']||'').split('|').map(u=>u.trim()).filter(u=>/^https?:/.test(u));if(imgs.length)_mmImgs[k]=imgs;const g=v=>H(v||'');
  const prRaw=String(p['Precio']||'').replace(/[^\d]/g,'');const prFmt=prRaw?'$'+Number(prRaw).toLocaleString('es-CO'):'';
  const arRaw=String(p['Área Construida']||'').trim();const arFmt=arRaw?(/m2|m²/i.test(arRaw)?arRaw:arRaw+' m²'):'';
  const gf=String(p['Google Fotos']||'').trim();
@@ -679,11 +739,13 @@ function casaPop(p,c){const k=ck(p)||('x'+Math.round(c[0]*1e5));const imgs=Strin
  ].filter(r=>r[1]!==undefined&&r[1]!==null&&String(r[1]).trim()!=='').map(r=>`<tr><td>${r[0]}:</td><td>${g(r[1])}</td></tr>`).join('')
  +( /^https?:/.test(gf)?`<tr><td>Fotos:</td><td><a href="${e(gf)}" target="_blank" rel="noopener">${g(gf)}</a></td></tr>`:'' );
  const gal=imgs.length?`<div class="mm-gal"><img id="mm-img-${e(k)}" data-i="0" referrerpolicy="no-referrer" src="${e(imgs[0].replace(/=w\d+$/,'=w600'))}" onclick="mmNav('${e(k)}',1)" onerror="this.parentElement.remove()"><div class="mm-gal-bar">${imgs.length>1?`<button class="mm-gal-btn" onclick="event.stopPropagation();mmNav('${e(k)}',-1)">‹</button>`:''}<span id="mm-cnt-${e(k)}">1 de ${imgs.length}</span>${imgs.length>1?`<button class="mm-gal-btn" onclick="event.stopPropagation();mmNav('${e(k)}',1)">›</button>`:''}</div></div>`:'';
- return `<div class="mm-hd">${H(fmtName(p))}</div>${gal}<div class="mm-body"><table class="mm-tbl">${rows}</table></div><div class="mm-ft"><span>📍 ${c[0].toFixed(5)}, ${c[1].toFixed(5)}</span><a href="https://www.google.com/maps?q=${c[0]},${c[1]}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a></div>`}
+ const acts=`<div class="mm-actions"><button class="mm-act-btn" onclick="event.stopPropagation();moveMatrizPin('${e(id)}')">👆 Mover en mapa</button></div>`;
+ return `<div class="mm-hd">${H(fmtName(p))}</div>${gal}<div class="mm-body"><table class="mm-tbl">${rows}</table></div>${acts}<div class="mm-ft"><span>📍 ${c[0].toFixed(5)}, ${c[1].toFixed(5)}</span><a href="https://www.google.com/maps?q=${c[0]},${c[1]}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a></div>`}
 async function loadCasas(manual){
- try{const d=await fetchCasas();
+ try{_lastCasasFetch=Date.now();const d=await fetchCasas();
   assignBarrios();
-  const byCode={};for(const p of d){const c=coords(p),k=ck(p);if(c&&k)(byCode[k]=byCode[k]||[]).push(c)}
+  const byCode={},allCodes=new Set();for(const p of d){const k=ck(p);if(k)allCodes.add(k);const c=coords(p);if(c&&k)(byCode[k]=byCode[k]||[]).push(c)}
+  SHEET_CODES=allCodes;
   const dups=new Set();
   for(const i of S.items)if(!i.deleted&&(i.layer==='Importados'||i.layer==='Editados')&&i.name&&i.geom&&i.geom.t==='Point'){const cs=byCode[codeOf(i.name)];if(cs&&cs.some(c=>Math.abs(i.geom.c[1]-c[0])<0.002&&Math.abs(i.geom.c[0]-c[1])<0.002))dups.add(i.id)}
   dupIds=dups;const list=[];let n=0;
@@ -702,7 +764,10 @@ $('#bs').onclick=()=>loadCasas(true);
  S.items.forEach(i=>{if(i.layer==='Importados'&&!i.ok)i.ok=ik(i)});
  const seeded=await seedMap();if(seeded)setTimeout(()=>toast('Mapa ICDE cargado: '+seeded+' elementos'),800);
  if(!S.meta.u1&&S.items.length&&!noSave){await snapshot('antes de unificar nombres');let n=0;S.items.forEach(i=>{if(unify(i))n++});S.meta.u1=1;save();if(n)setTimeout(()=>toast('Unifiqué los nombres de campos en '+n+' elementos'),800)}
- render();if(!adminFilterCodes)map.setView([2.935,-75.281],13);loadCasas(false);setInterval(()=>{if(!document.hidden)loadCasas(false)},300000);
+ render();if(!adminFilterCodes)map.setView([2.935,-75.281],13);loadCasas(false);
+ setInterval(()=>{if(!document.hidden)loadCasas(false)},60000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-_lastCasasFetch>20000)loadCasas(false)});
+ window.addEventListener('focus',()=>{if(Date.now()-_lastCasasFetch>20000)loadCasas(false)});
  try{const ks=(await kkeys()).filter(k=>String(k).startsWith('snap:')).sort();if(!ks.length||Date.now()-(+ks[ks.length-1].slice(5))>6*36e5)await snapshot('inicio')}catch(_){}
  if(!noSave&&S.items.length&&Date.now()-(S.meta.lastBackup||0)>7*864e5){const w=$('#warn');w.hidden=false;w.innerHTML='💾 Hace más de 7 días no descargas una copia completa. <button id="wb">Hacer copia</button>';$('#wb').onclick=()=>{$('#bb').click();$('#dj')&&0}}})();
 </script></body></html>
