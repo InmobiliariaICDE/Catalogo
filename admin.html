@@ -1897,7 +1897,8 @@ textarea.gemini-card-input {
     opacity: 0;
   }
   [id^="mapaContenedor_"].open {
-    height: 400px;
+    height: min(78vh, 680px);
+    min-height: 520px;
     margin-top: 16px;
     opacity: 1;
     border: none;
@@ -5703,33 +5704,7 @@ function buildFiltrosBar(containerId, pfx, initVals){
         </div>
       </div>
       <div id="mapaContenedor_${pfx}" style="position: relative;">
-        <div id="mapaLeaflet_${pfx}" style="width:100%; height:100%; border-radius:12px; z-index:1;"></div>
-        
-        <!-- Controles flotantes sobre el mapa -->
-        <div class="map-floating-controls" style="position: absolute; top: 10px; right: 10px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; pointer-events: none;">
-          <div class="map-control-card" style="background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 10px; pointer-events: auto; box-shadow: var(--shadow); min-width: 150px;">
-            <div style="font-size: 10px; font-weight: 700; color: var(--gold); text-transform: uppercase; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;">
-              Vista del Mapa 
-              <label class="switch" style="transform: scale(0.8);">
-                <input type="checkbox" onchange="mapViewportFilterActive = this.checked; updateMapBoundsFilter('${pfx}')">
-                <span class="slider"></span>
-              </label>
-            </div>
-            <div style="font-size: 10px; font-weight: 700; color: var(--gold); text-transform: uppercase; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="toggleCategoriasMap('${pfx}')">
-              <span>📂 Categorías</span>
-              <span id="kmzCatArrow_${pfx}" style="transition: transform 0.3s; transform: rotate(-90deg);">▼</span>
-            </div>
-            <div id="kmzCategoryToggle_${pfx}" style="display: none; flex-direction: column; gap: 4px; max-height: 150px; overflow-y: auto; padding-right: 4px; transition: all 0.3s ease;">
-              <!-- Se puebla dinámicamente con las categorías del KMZ -->
-              <div style="font-size: 11px; color: #888; text-align: center; padding: 10px;">Cargando categorías...</div>
-            </div>
-          </div>
-          <div class="map-control-card" style="background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 8px; pointer-events: auto; box-shadow: var(--shadow); display: flex; gap: 8px; align-items: center; justify-content: center;">
-            <button class="btn-map-control btn-map-add-mode" id="btnAddProp_${pfx}" onclick="toggleMapAddMode('${pfx}')" title="Agregar propiedad en el mapa">➕</button>
-            <button class="btn-map-control" onclick="actualizarPinesMapa('${pfx}', true)" title="Recentrar mapa">🎯</button>
-            <button class="btn-map-control" onclick="refreshData()" title="Actualizar datos">🔄</button>
-          </div>
-        </div>
+        <iframe id="iframeBarridos_${pfx}" data-src="barridos.html?embed=1" title="Mapa de Barridos ICDE" style="width:100%; height:100%; border:0; border-radius:12px; display:block; background:#f1f5f4;"></iframe>
       </div>
     </div>`;
 
@@ -19195,23 +19170,9 @@ function toggleMapa(pfx) {
     container.classList.remove('open');
   } else {
     container.classList.add('open');
-
-    // ── Si leafletMap existe pero su contenedor ya no está en el DOM
-    //    (ocurre cuando renderNuevo() reconstruyó el HTML), forzar re-init ──
-    if(leafletMap) {
-      try {
-        const mc = leafletMap.getContainer();
-        if(!mc || !document.body.contains(mc)) { leafletMap = null; }
-      } catch(e) { leafletMap = null; }
-    }
-
-    if(!leafletMap) {
-      setTimeout(() => initMapa(pfx), 300);
-    } else {
-      setTimeout(() => { 
-        leafletMap.invalidateSize(); 
-        actualizarPinesMapa(pfx); // Sin forceFit: mantiene posición actual
-      }, 300);
+    const ifr = document.getElementById(`iframeBarridos_${pfx}`);
+    if (ifr && !ifr.getAttribute('src')) {
+      ifr.setAttribute('src', ifr.getAttribute('data-src') || 'barridos.html?embed=1');
     }
   }
   
