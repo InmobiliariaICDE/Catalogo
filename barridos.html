@@ -99,6 +99,12 @@ details{margin-bottom:10px}summary{cursor:pointer;font-weight:600;color:var(--pd
 .mm-actions{display:flex;gap:6px;padding:6px 14px 8px;border-top:1px solid #e8eaed;background:#f8fafc}
 .mm-act-btn{flex:1;padding:6px 8px;font-size:11.5px;font-weight:600;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#0f766e;cursor:pointer;text-align:center}
 .mm-act-btn:hover{background:#f0fdfa;border-color:#0f766e}
+.cod-sug{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:7px 10px;margin:2px 0 10px;font-size:12.5px;color:#115e59}
+.cod-sug b{font-weight:700}
+.cod-chip{padding:4px 9px;border-radius:8px;border:1px solid #0f766e;background:#fff;color:#0f766e;font-size:12px;font-weight:700;cursor:pointer}
+.cod-chip:first-of-type{background:#0f766e;color:#fff}
+.cod-chip:hover{opacity:.9}
+.cod-ref{margin-left:auto;padding:3px 7px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;font-size:12px;cursor:pointer}
 body.embed #lpanel{display:none!important}
 body.embed #mw .map-q-wrap{position:absolute;top:10px;left:54px;z-index:900;width:min(340px,calc(100% - 110px))}
 body.embed #mw .map-q-wrap input{margin:0;background:#fff;border:1px solid #dadce0;border-radius:8px;padding:9px 12px;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
@@ -543,6 +549,7 @@ function fields(it,more){let h='',gp=0;for(const f of F.filter(f=>!!f.more===mor
 function edit(id){const it=get(id);if(!it)return;order(it);if(ESid!==id){ESid=id;ES=sig(it)}$('#panel').hidden=false;document.body.classList.add('ed-open');const ev=$('#ev');ev.hidden=false;setTimeout(()=>map.invalidateSize(),40);const g=it.geom,ex=it.attrs.filter(a=>!known.has(canon(a.k))),ls=layerNames();if(!ls.includes(it.layer))ls.push(it.layer);
  ev.innerHTML=`<div class="row"><button id="bk">✕ Cerrar</button><span class="m" style="flex:1">${TN[g.t]} · ${it.layer==='Importados'?'Importado':lbl(it)}${it.deleted?' · en papelera':''}</span></div>
  <input id="fn" value="${e(it.name)}" placeholder="Nombre (ej. 479-✅$95mlls)">
+ ${g.t==='Point'&&!it.deleted&&it.layer!=='Importados'?`<div id="codeSugBox" class="cod-sug"></div>`:''}
  <div class="lb">Fotos (${it.photos.length})</div><div class="ph">${it.photos.map((p,i)=>`<div class="th"><img referrerpolicy="no-referrer" src="${e(p.url||p.data)}" onerror="imgErr(this)"><button class="px" data-i="${i}">✕</button></div>`).join('')}</div>
  <div class="cam"><button class="p" id="pc">📷 Tomar foto</button><button id="pa">🖼 Galería</button></div>
  <input type="file" id="pf" accept="image/*" capture="environment" hidden><input type="file" id="pg" accept="image/*" multiple hidden>
@@ -555,6 +562,7 @@ function edit(id){const it=get(id);if(!it)return;order(it);if(ESid!==id){ESid=id
  <label>Capa<select id="fl2">${ls.map(l=>`<option ${l===it.layer?'selected':''}>${l}</option>`).join('')}</select></label>
  ${it.layer==='Importados'||it.layer==='Editados'?`<label>Carpeta original<input id="ff" value="${e(it.folder)}"></label>`:''}</details>
  <div class="sticky">${it.deleted?'<button class="p" id="rs" style="flex:1">♻ Restaurar</button><button class="d" id="pd">Eliminar definitivamente</button>':'<button class="p" id="bk2" style="flex:1">✓ Listo</button><button class="d" id="dl">🗑</button>'}</div>`;
+ if(g.t==='Point'&&!it.deleted&&it.layer!=='Importados')renderCodeSugBox();
  if(nf===id){nf=null;$('#fn').focus();$('#fn').select()}}
 function syncExtras(it){it.attrs=it.attrs.filter(a=>known.has(canon(a.k))).concat([...document.querySelectorAll('#at .ar')].map(r=>({k:r.children[0].value,v:r.children[1].value})))}
 const touch=it=>{if(it.layer==='Importados'&&!it.deleted&&!it.pin){it.layer='Editados';const s=$('#fl2');if(s&&sel===it.id){if(![...s.options].some(o=>o.value==='Editados'))s.add(new Option('Editados'));s.value='Editados'}toast('Casa editada: ahora está en la capa "Editados"')}it.updated=Date.now();save()};
@@ -671,7 +679,45 @@ async function seedMap(){
 /* ===== Casas del Google Sheet (sincronización bidireccional con Matriz) =====
    Lee getMapPoints / getData y guarda cambios con action=saveCoords. */
 const SHEET_BASE='https://script.google.com/macros/s/AKfycbxki98uXR_fXbFCPynfzvQN5ibiwQY23zKpLkLKTL7A26GlipdC20oQTKOrUwAMeIJ2gw/exec';
-let SHEET_CODES=new Set(),_lastCasasFetch=0;
+let SHEET_CODES=new Set(),ALL_MATRIX_CODES=new Set(),ALL_MATRIX_CODES_LOADED=false,_lastCasasFetch=0;
+async function loadAllMatrixCodes(force){
+ if(ALL_MATRIX_CODES_LOADED&&!force)return;
+ try{
+  const d=await fetch(SHEET_BASE+'?action=getData&t='+Date.now()).then(r=>r.json());
+  if(!Array.isArray(d))return;
+  const s=new Set();
+  for(const p of d){const n=parseInt(ck(p),10);if(!isNaN(n)&&n>=1&&n<=1000)s.add(n)}
+  ALL_MATRIX_CODES=s;ALL_MATRIX_CODES_LOADED=true;
+ }catch(_){}
+}
+function getFreeCodes(limit=5){
+ const used=new Set(ALL_MATRIX_CODES);
+ for(const c of SHEET_CODES){const n=parseInt(c,10);if(!isNaN(n)&&n>=1&&n<=1000)used.add(n)}
+ for(const i of S.items){if(i.deleted||!i.geom||i.geom.t!=='Point')continue;const n=parseInt(codeOf(i.name),10);if(!isNaN(n)&&n>=1&&n<=1000)used.add(n)}
+ const out=[];
+ for(let n=1;n<=1000&&out.length<limit;n++)if(!used.has(n))out.push(String(n).padStart(3,'0'));
+ return out;
+}
+function renderCodeSugBox(){
+ const box=$('#codeSugBox');if(!box)return;
+ if(!ALL_MATRIX_CODES_LOADED){
+  box.innerHTML='<span>⏳ Revisando códigos libres en la matriz…</span>';
+  loadAllMatrixCodes(false).then(()=>{if($('#codeSugBox'))renderCodeSugBox()});
+  return;
+ }
+ const free=getFreeCodes(5);
+ if(!free.length){box.innerHTML='<span>⚠️ No hay códigos disponibles entre 001 y 1000</span><button type="button" class="cod-ref" title="Actualizar desde matriz">🔄</button>';}
+ else{box.innerHTML='<span>💡 Código libre:</span>'+free.map(c=>`<button type="button" class="cod-chip" data-cod="${c}">${c}</button>`).join('')+'<button type="button" class="cod-ref" title="Actualizar desde matriz">🔄</button>';}
+ box.querySelectorAll('.cod-chip').forEach(b=>b.onclick=()=>{
+  const it=get(sel),fn=$('#fn');if(!it||!fn)return;
+  const cod=b.dataset.cod,cur=fn.value.trim();
+  const rest=/^nuevo\s+punto$/i.test(cur)?'':cur.replace(/^\d+\s*-?\s*/,'');
+  fn.value=cod+'-'+(rest||'✅');
+  it.name=fn.value;touch(it);fn.focus();
+ });
+ const ref=box.querySelector('.cod-ref');
+ if(ref)ref.onclick=()=>{box.innerHTML='<span>⏳ Actualizando…</span>';loadAllMatrixCodes(true).then(()=>{if($('#codeSugBox'))renderCodeSugBox()})};
+}
 async function fetchCasas(){const j=a=>fetch(SHEET_BASE+'?action='+a+'&t='+Date.now()).then(r=>r.json());
  try{const d=await j('getMapPoints');if(Array.isArray(d))return d}catch(_){}
  const d=await j('getData');if(!Array.isArray(d))throw 0;fetchCasas.fb=1;return d}
@@ -745,8 +791,10 @@ function casaPop(p,c,mid){const k=ck(p)||('x'+Math.round(c[0]*1e5)),id=mid||('m_
 async function loadCasas(manual){
  try{_lastCasasFetch=Date.now();const d=await fetchCasas();
   assignBarrios();
-  const byCode={},allCodes=new Set();for(const p of d){const k=ck(p);if(k)allCodes.add(k);const c=coords(p);if(c&&k)(byCode[k]=byCode[k]||[]).push(c)}
+  const byCode={},allCodes=new Set(),numCodes=new Set();for(const p of d){const k=ck(p);if(k){allCodes.add(k);const kn=parseInt(k,10);if(!isNaN(kn)&&kn>=1&&kn<=1000)numCodes.add(kn)}const c=coords(p);if(c&&k)(byCode[k]=byCode[k]||[]).push(c)}
   SHEET_CODES=allCodes;
+  if(fetchCasas.fb){ALL_MATRIX_CODES=numCodes;ALL_MATRIX_CODES_LOADED=true;if($('#codeSugBox'))renderCodeSugBox()}
+  else if(!ALL_MATRIX_CODES_LOADED){loadAllMatrixCodes(false)}
   const dups=new Set();
   for(const i of S.items)if(!i.deleted&&(i.layer==='Importados'||i.layer==='Editados')&&i.name&&i.geom&&i.geom.t==='Point'){const cs=byCode[codeOf(i.name)];if(cs&&cs.some(c=>Math.abs(i.geom.c[1]-c[0])<0.002&&Math.abs(i.geom.c[0]-c[1])<0.002))dups.add(i.id)}
   dupIds=dups;const list=[];let n=0;
