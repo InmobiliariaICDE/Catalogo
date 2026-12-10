@@ -78,6 +78,23 @@ details{margin-bottom:10px}summary{cursor:pointer;font-weight:600;color:var(--pd
 .pin span.hl{display:none}
 .pin img.bg{width:26px;height:26px;background:#000;border:1px solid #fff;border-radius:4px;box-shadow:0 1px 4px #0008;filter:none}
 .selpin img.bg{outline:3px solid #f59e0b}
+.mm-pop .leaflet-popup-content-wrapper{padding:0;border-radius:3px;box-shadow:0 2px 7px rgba(0,0,0,.3);overflow:hidden}
+.mm-pop .leaflet-popup-content{margin:0;width:336px!important;max-width:calc(100vw - 44px)!important;font-family:Roboto,Arial,sans-serif;color:#202124}
+.mm-pop .leaflet-popup-close-button{top:10px;right:10px;font-size:20px;color:#70757a;width:24px;height:24px;line-height:24px}
+.mm-hd{padding:12px 36px 10px 14px;font-size:15px;font-weight:700;color:#202124;line-height:1.3;background:#fff}
+.mm-gal{position:relative;background:#202124;height:215px;display:flex;align-items:center;justify-content:center;overflow:hidden;user-select:none}
+.mm-gal img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block}
+.mm-gal-bar{position:absolute;left:0;right:0;bottom:0;height:28px;background:rgba(32,33,36,.82);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;gap:8px}
+.mm-gal-btn{background:none;border:0;color:#fff;font-size:15px;line-height:1;padding:2px 8px;cursor:pointer;border-radius:4px}
+.mm-gal-btn:hover{background:rgba(255,255,255,.15)}
+.mm-body{padding:10px 14px 8px;max-height:220px;overflow-y:auto;font-size:12.5px;line-height:1.45;background:#fff}
+.mm-tbl{width:100%;border-collapse:collapse}
+.mm-tbl td{padding:3px 0;vertical-align:top}
+.mm-tbl td:first-child{width:42%;font-weight:700;color:#202124;padding-right:10px}
+.mm-tbl td:last-child{color:#3c4043;word-break:break-word}
+.mm-tbl a{color:#1a73e8;text-decoration:none}.mm-tbl a:hover{text-decoration:underline}
+.mm-ft{display:flex;align-items:center;justify-content:space-between;padding:8px 14px 10px;border-top:1px solid #e8eaed;background:#fff;font-size:12px;color:#5f6368}
+.mm-ft a{color:#1a73e8;text-decoration:none;font-weight:500}.mm-ft a:hover{text-decoration:underline}
 </style></head><body>
 <div id="app">
 <header><a href="index.html" title="Volver al inicio" style="color:#fff;text-decoration:none;background:#ffffff26;padding:8px 10px;border-radius:10px;font-size:14px">←<span class="lbl"> Inicio</span></a><b>🗺️ Mapa de Barridos</b><span id="st"></span>
@@ -272,7 +289,7 @@ function renderCasasMap(){
  for(const m of MCASAS){
   if(isMatrizHidden(m.barrio))continue;
   if(q&&!m.search.includes(q))continue;
-  const mk=L.marker(m.c,{icon:pinIcon(m.title,1),zIndexOffset:500}).bindTooltip(m.tip).bindPopup(casaPop(m.p,m.c));
+  const mk=L.marker(m.c,{icon:pinIcon(m.title,1),zIndexOffset:500}).bindTooltip(m.tip).bindPopup(casaPop(m.p,m.c),{className:'mm-pop',maxWidth:350,minWidth:320});
   mk.on('click',()=>{selM=m.id;if(sel)closeEd();else renderTree()});
   mk.addTo(casas);m.mk=mk;
  }
@@ -516,9 +533,27 @@ function coords(p){let a=num(p['Latitud']),o=num(p['Longitud']);if(a===null||o==
 const nz=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 const fmtName=p=>{const cod=String(p['Código']||'').trim(),t=nz(p['Tipo de inmueble']),mid=(t==='apartamento'||t==='apto')?'Apto':t==='casa lote'?'Casa lote':t==='lote'?'Lote':'';let m=+String(p['Precio']||'').replace(/[^\d]/g,'')||0;if(m>=1e5)m/=1e6;const ms=m?(Math.round(m*10)/10).toString().replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.'):'';return cod+'-'+mid+'\u2705'+(ms?'$'+ms+'mlls':'')};
 const ck=p=>{const s=String(p['Código']||'').trim();return s.replace(/\D/g,'')||s};
-function casaPop(p,c){const img=String(p['Imagenes']||'').split('|').find(u=>/^https?:/.test(u));const g=k=>H(p[k]||'');
- const rows=[['Tipo','Tipo de inmueble'],['Barrio','Barrio'],['Contrato','Contrato'],['Hab.','Habitaciones'],['Baños','Baños'],['Garaje','Garaje'],['Área','Área Construida']].filter(r=>p[r[1]]).map(r=>`<div><span style="color:#64748b">${r[0]}:</span> ${g(r[1])}</div>`).join('');
- return `<div style="min-width:200px;max-width:240px">${img?`<img referrerpolicy="no-referrer" src="${e(img.replace(/=w\d+$/,'=w400'))}" style="width:100%;height:130px;object-fit:cover;border-radius:10px;margin-bottom:6px" onerror="this.remove()">`:''}<b>${H(fmtName(p))}</b>${p['Nombre']?`<div class="m">${g('Nombre')}</div>`:''}<div style="color:#16a34a;font-weight:700">${g('Precio')}</div><div class="m">Cód. ${g('Código')}</div>${rows}<a href="https://www.google.com/maps?q=${c[0]},${c[1]}" target="_blank" rel="noopener">📍 Abrir en Google Maps</a></div>`}
+const _mmImgs={};
+window.mmNav=(k,d)=>{const a=_mmImgs[k];if(!a||a.length<2)return;const im=document.getElementById('mm-img-'+k),ct=document.getElementById('mm-cnt-'+k);if(!im)return;let i=(+(im.dataset.i||0)+d+a.length)%a.length;im.dataset.i=i;im.src=a[i].replace(/=w\d+$/,'=w600');if(ct)ct.textContent=`${i+1} de ${a.length}`};
+function casaPop(p,c){const k=ck(p)||('x'+Math.round(c[0]*1e5));const imgs=String(p['Imagenes']||'').split('|').map(u=>u.trim()).filter(u=>/^https?:/.test(u));if(imgs.length)_mmImgs[k]=imgs;const g=v=>H(v||'');
+ const prRaw=String(p['Precio']||'').replace(/[^\d]/g,'');const prFmt=prRaw?'$'+Number(prRaw).toLocaleString('es-CO'):'';
+ const arRaw=String(p['Área Construida']||'').trim();const arFmt=arRaw?(/m2|m²/i.test(arRaw)?arRaw:arRaw+' m²'):'';
+ const gf=String(p['Google Fotos']||'').trim();
+ const rows=[
+  ['Nombre',p['Nombre']],
+  ['Precio',prFmt],
+  ['Código',p['Código']],
+  ['Tipo',p['Tipo de inmueble']],
+  ['Barrio',p['Barrio']],
+  ['Contrato',p['Contrato']],
+  ['Habitaciones',p['Habitaciones']],
+  ['Baños',p['Baños']],
+  ['Garaje',p['Garaje']],
+  ['Área',arFmt]
+ ].filter(r=>r[1]!==undefined&&r[1]!==null&&String(r[1]).trim()!=='').map(r=>`<tr><td>${r[0]}:</td><td>${g(r[1])}</td></tr>`).join('')
+ +( /^https?:/.test(gf)?`<tr><td>Fotos:</td><td><a href="${e(gf)}" target="_blank" rel="noopener">${g(gf)}</a></td></tr>`:'' );
+ const gal=imgs.length?`<div class="mm-gal"><img id="mm-img-${e(k)}" data-i="0" referrerpolicy="no-referrer" src="${e(imgs[0].replace(/=w\d+$/,'=w600'))}" onclick="mmNav('${e(k)}',1)" onerror="this.parentElement.remove()"><div class="mm-gal-bar">${imgs.length>1?`<button class="mm-gal-btn" onclick="event.stopPropagation();mmNav('${e(k)}',-1)">‹</button>`:''}<span id="mm-cnt-${e(k)}">1 de ${imgs.length}</span>${imgs.length>1?`<button class="mm-gal-btn" onclick="event.stopPropagation();mmNav('${e(k)}',1)">›</button>`:''}</div></div>`:'';
+ return `<div class="mm-hd">${H(fmtName(p))}</div>${gal}<div class="mm-body"><table class="mm-tbl">${rows}</table></div><div class="mm-ft"><span>📍 ${c[0].toFixed(5)}, ${c[1].toFixed(5)}</span><a href="https://www.google.com/maps?q=${c[0]},${c[1]}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a></div>`}
 async function loadCasas(manual){
  try{const d=await fetchCasas();
   assignBarrios();
