@@ -188,9 +188,9 @@ function download(blob,name){const a=document.createElement('a');a.href=URL.crea
 
 /* ===== Mapa ===== */
 const map=L.map('map').setView([2.93,-75.28],12);
-const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri'});
-const LC=L.control.layers({'Mapa':osm,'Satélite':sat}).addTo(map);
+const gmap=L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',{maxZoom:20,attribution:'&copy; Google Maps'}).addTo(map);
+const sat=L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',{maxZoom:20,attribution:'&copy; Google Maps'});
+const LC=L.control.layers({'Mapa':gmap,'Satélite':sat}).addTo(map);
 const PIN_LOGO='favicon.png';
 const LOGO_SVG='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 610 610"><polygon fill="#99681b" points="270,0 342,0 610,540 150,540 185,467 500,467"/><polygon fill="#f4e526" points="270,0 500,467 430,467 305,215 270,145 35,608 2,538"/><polygon fill="#f5a33c" points="270,145 305,215 185,467 150,540 610,540 575,608 35,608"/></svg>');
 const oldIcon=()=>L.divIcon({className:'oldpin',html:`<img src="${LOGO_SVG}" alt="">`,iconSize:[24,24],iconAnchor:[12,12]});
