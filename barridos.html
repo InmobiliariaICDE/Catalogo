@@ -208,7 +208,7 @@ function modal(html){const m=document.createElement('div');m.className='modal';m
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
 
 /* ===== Mapa ===== */
-const map=L.map('map').setView([2.93,-75.28],12);
+const map=L.map('map').setView([2.935,-75.281],13);
 const gmap=L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',{maxZoom:20,attribution:'&copy; Google Maps'}).addTo(map);
 const sat=L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',{maxZoom:20,attribution:'&copy; Google Maps'});
 const LC=L.control.layers({'Mapa':gmap,'Satélite':sat}).addTo(map);
@@ -593,7 +593,7 @@ $('#bs').onclick=()=>loadCasas(true);
  S.items.forEach(i=>{if(i.layer==='Importados'&&!i.ok)i.ok=ik(i)});
  const seeded=await seedMap();if(seeded)setTimeout(()=>toast('Mapa ICDE cargado: '+seeded+' elementos'),800);
  if(!S.meta.u1&&S.items.length&&!noSave){await snapshot('antes de unificar nombres');let n=0;S.items.forEach(i=>{if(unify(i))n++});S.meta.u1=1;save();if(n)setTimeout(()=>toast('Unifiqué los nombres de campos en '+n+' elementos'),800)}
- render();fit();loadCasas(false);setInterval(()=>{if(!document.hidden)loadCasas(false)},300000);
+ render();if(!adminFilterCodes)map.setView([2.935,-75.281],13);loadCasas(false);setInterval(()=>{if(!document.hidden)loadCasas(false)},300000);
  try{const ks=(await kkeys()).filter(k=>String(k).startsWith('snap:')).sort();if(!ks.length||Date.now()-(+ks[ks.length-1].slice(5))>6*36e5)await snapshot('inicio')}catch(_){}
  if(!noSave&&S.items.length&&Date.now()-(S.meta.lastBackup||0)>7*864e5){const w=$('#warn');w.hidden=false;w.innerHTML='💾 Hace más de 7 días no descargas una copia completa. <button id="wb">Hacer copia</button>';$('#wb').onclick=()=>{$('#bb').click();$('#dj')&&0}}})();
 </script></body></html>
