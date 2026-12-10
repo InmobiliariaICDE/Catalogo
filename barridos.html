@@ -683,7 +683,7 @@ async function saveCoordsToSheet(codigo,lat,lng){
  try{
   const res=await fetch(SHEET_BASE,{method:'POST',body:JSON.stringify({action:'saveCoords',codigo:cod,lat:la,lng:lo})});
   const txt=await res.text();
-  try{const j=JSON.parse(txt);if(j&&j.success===false){toast('⚠️ Error matriz: '+(j.error||'no guardado'));return}}catch(_){}
+  try{const j=JSON.parse(txt);if(j&&(j.success===false||j.ok===false||j.error)){toast('⚠️ Error matriz: '+(j.error||'no guardado'));return}}catch(_){}
   toast('✓ Coordenadas guardadas en la matriz ('+cod+')');
  }catch(_){toast('⚠️ No se pudo conectar con la matriz')}
 }
