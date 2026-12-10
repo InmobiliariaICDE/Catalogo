@@ -113,8 +113,8 @@ body.embed #mw .map-q-wrap.open input{border-radius:8px 8px 0 0}
 .qs-tx span{color:#70757a;margin-left:4px;font-size:12.5px}
 </style></head><body>
 <div id="app">
-<header><a id="btnBackHome" href="index.html" title="Volver al inicio" style="color:#fff;text-decoration:none;background:#ffffff26;padding:8px 10px;border-radius:10px;font-size:14px">←<span class="lbl"> Inicio</span></a><b>🗺️ Mapa de Barridos</b><span id="st"></span>
-<a id="btnOpenFull" href="barridos.html" target="_blank" rel="noopener" hidden title="Abrir en pestaña completa" style="color:#fff;text-decoration:none;background:#ffffff26;padding:8px 10px;border-radius:10px;font-size:14px">⛶<span class="lbl"> Ampliar</span></a><button id="bs" title="Actualizar casas del Sheet">🏠<span class="lbl"> Casas</span></button><button id="bi" title="Importar">📥<span class="lbl"> Importar</span></button><button id="be" title="Exportar">📤<span class="lbl"> Exportar</span></button><button id="bb" title="Copias de seguridad">💾<span class="lbl"> Copias</span></button></header>
+<header><a id="btnBackHome" href="index.html" title="Volver al inicio" style="color:#fff;text-decoration:none;background:#ffffff26;padding:8px 10px;border-radius:10px;font-size:14px">←<span class="lbl"> Inicio</span></a><b>🗺️ Mapa de Barridos</b>
+<a id="btnOpenFull" href="barridos.html" target="_blank" rel="noopener" hidden title="Abrir en pestaña completa" style="color:#fff;text-decoration:none;background:#ffffff26;padding:8px 10px;border-radius:10px;font-size:14px">⛶<span class="lbl"> Ampliar</span></a></header>
 <div id="warn" hidden></div>
 <main><aside id="lpanel"><button id="lhd" aria-label="Ampliar o reducir"></button><div id="lv"><select id="fl"></select><div id="qBox" class="q-box"><input id="q" type="text" name="map_filter_x" placeholder="🔍 Buscar en el mapa…" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true"><div id="qSug" hidden></div></div><div id="cnt" class="m" style="margin:2px 4px 6px"></div><div id="ul"></div></div></aside><div id="mw"><div id="map"></div><button id="fab" aria-label="Agregar">＋</button></div>
 <div id="panel" hidden><button id="hd" aria-label="Ampliar o reducir"></button><div id="ev"></div></div></main>
@@ -213,8 +213,8 @@ const idb=new Promise((res,rej)=>{const r=indexedDB.open('mis-mapas',1);r.onupgr
 const kv=(m,fn)=>idb.then(db=>new Promise((res,rej)=>{const t=db.transaction('kv',m),q=fn(t.objectStore('kv'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
 const kget=k=>kv('readonly',s=>s.get(k)),kset=(k,v)=>kv('readwrite',s=>s.put(v,k)),kdel=k=>kv('readwrite',s=>s.delete(k)),kkeys=()=>kv('readonly',s=>s.getAllKeys());
 const hhmm=d=>new Date(d).toLocaleTimeString('es-CO',{timeZone:TZ,hour:'2-digit',minute:'2-digit'});
-function save(){if(noSave)return;$('#st').textContent='Guardando…';clearTimeout(tm);tm=setTimeout(flush,250)}
-async function flush(){if(noSave)return;try{await kset('state',S);$('#st').textContent='✓ Guardado '+hhmm(Date.now())}catch(x){$('#st').textContent='⚠️ No se pudo guardar'}}
+function save(){if(noSave)return;if($('#st'))$('#st').textContent='Guardando…';clearTimeout(tm);tm=setTimeout(flush,250)}
+async function flush(){if(noSave)return;try{await kset('state',S);if($('#st'))$('#st').textContent='✓ Guardado '+hhmm(Date.now())}catch(x){if($('#st'))$('#st').textContent='⚠️ No se pudo guardar'}}
 addEventListener('visibilitychange',()=>{if(document.hidden)flush()});addEventListener('pagehide',flush);
 async function snapshot(why){if(!S.items.length||noSave)return;try{await kset('snap:'+Date.now(),{why,t:Date.now(),data:JSON.stringify(S)});const ks=(await kkeys()).filter(k=>String(k).startsWith('snap:')).sort();for(const k of ks.slice(0,-8))await kdel(k)}catch(x){}}
 function toast(t,act,fn){const d=$('#toast');d.innerHTML=H(t)+(act?` <button id="ta">${act}</button>`:'');d.hidden=false;if(act)$('#ta').onclick=()=>{fn();d.hidden=true};clearTimeout(tt);tt=setTimeout(()=>d.hidden=true,act?7000:3500)}
@@ -609,7 +609,7 @@ $('#fab').onclick=()=>{const m=modal('<h3>¿Qué quieres agregar?</h3><button cl
 /* ===== Importar ===== */
 const MT={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml'};
 const ik=i=>i.name+'|'+JSON.stringify(i.geom);
-$('#bi').onclick=()=>$('#fi').click();
+if($('#bi'))$('#bi').onclick=()=>$('#fi').click();
 $('#fi').onchange=async x=>{const fs=[...x.target.files];x.target.value='';if(!fs.length)return;await snapshot('antes de importar');let add=0,dup=0,upd=0;const bad=[];
  for(const f of fs)try{const n=f.name.toLowerCase();
   if(n.endsWith('.json')){const j=JSON.parse(await f.text());if(Array.isArray(j.items)){const have=new Set(S.items.map(i=>i.id));for(const it of j.items)if(!have.has(it.id)){S.items.push(it);add++}else dup++;Object.assign(S.styles,j.styles||{});for(const k in j.files||{})if(!S.files[k])S.files[k]=j.files[k]}else if(j&&typeof j==='object'){const bk=j.byKey||{},bu=j.byUrl||j;for(const it of S.items){const k=it.ok||ik(it);if(bk[k]&&!(it.photos||[]).some(p=>p.data)){it.photos=bk[k].map(d=>({data:d}));upd++;continue}let chg=false;it.photos=(it.photos||[]).map(p=>{if(p.data||!p.url)return p;const d=bu[p.url]||bu[p.url.replace(/&amp;/g,'&')];if(d){chg=true;return{data:d}}return p});if(chg)upd++}}else throw 0}
@@ -627,7 +627,7 @@ $('#fi').onchange=async x=>{const fs=[...x.target.files];x.target.value='';if(!f
 
 /* ===== Exportar ===== */
 const SC={today:'hoy',week:'semana',month:'mes',imp:'importados',ed:'editados',all:'todo',pick:'capas'};
-$('#be').onclick=()=>{const act=S.items.filter(i=>!i.deleted),cnt={};act.forEach(i=>cnt[i.layer]=(cnt[i.layer]||0)+1);const ls=Object.keys(cnt).sort((a,b)=>a==='Importados'?-1:b==='Importados'?1:a<b?1:-1);
+if($('#be'))$('#be').onclick=()=>{const act=S.items.filter(i=>!i.deleted),cnt={};act.forEach(i=>cnt[i.layer]=(cnt[i.layer]||0)+1);const ls=Object.keys(cnt).sort((a,b)=>a==='Importados'?-1:b==='Importados'?1:a<b?1:-1);
  const fl={today:i=>i.layer===bogDate(),week:i=>isDay(i.layer)&&i.layer>=weekStart(),month:i=>isDay(i.layer)&&i.layer>=monthStart(),imp:i=>i.layer==='Importados',ed:i=>i.layer==='Editados',all:()=>true};
  const m=modal(`<h3>Exportar</h3>${[['today','Hoy'],['week','Esta semana (lun–dom)'],['month','Este mes'],['imp','Importados'],['ed','Editados'],['all','Todo'],['pick','Elegir capas…']].map(([k,t],i)=>`<label><input type="radio" name="sc" value="${k}" ${i?'':'checked'}>${t}</label>`).join('')}
  <div id="pk" hidden>${ls.map(l=>`<label><input type="checkbox" value="${l}">${l} (${cnt[l]})</label>`).join('')}</div>
@@ -644,7 +644,7 @@ $('#be').onclick=()=>{const act=S.items.filter(i=>!i.deleted),cnt={};act.forEach
   toast('Archivo generado: '+nm)}};
 
 /* ===== Copias de seguridad ===== */
-$('#bb').onclick=async()=>{const ks=(await kkeys().catch(()=>[])).filter(k=>String(k).startsWith('snap:')).sort().reverse();let per='';try{per=navigator.storage&&navigator.storage.persisted?(await navigator.storage.persisted()?'Almacenamiento protegido por el navegador ✓':'El navegador podría borrar datos si se llena el disco: descarga copias seguido.'):''}catch(_){}
+if($('#bb'))$('#bb').onclick=async()=>{const ks=(await kkeys().catch(()=>[])).filter(k=>String(k).startsWith('snap:')).sort().reverse();let per='';try{per=navigator.storage&&navigator.storage.persisted?(await navigator.storage.persisted()?'Almacenamiento protegido por el navegador ✓':'El navegador podría borrar datos si se llena el disco: descarga copias seguido.'):''}catch(_){}
  const m=modal(`<h3>Copias de seguridad</h3><p class="m">${per}</p><p>Tus datos viven solo en <b>este navegador de este dispositivo</b>. Para pasarlos al celular/computador usa la copia completa (.json) e impórtala en el otro.</p>
  <button class="p" id="dj">⬇️ Descargar copia completa (.json)</button><h4>Copias automáticas</h4>
  ${ks.map(k=>`<div class="row"><span class="m" style="flex:1">${new Date(+k.slice(5)).toLocaleString('es-CO',{timeZone:TZ})}</span><button data-k="${k}">Restaurar</button></div>`).join('')||'<p class="m">Aún no hay.</p>'}<button class="cl">Cerrar</button>`);
@@ -756,10 +756,10 @@ async function loadCasas(manual){
   MCASAS=list;render();if(adminFilterCodes)fitAdminFilter();
    if(manual)toast('Casas del Sheet: '+n+' con coordenadas (de '+d.length+' en la matriz)')}
  catch(_){if(manual)toast('No se pudieron cargar las casas del Sheet')}}
-$('#bs').onclick=()=>loadCasas(true);
+if($('#bs'))$('#bs').onclick=()=>loadCasas(true);
 
 /* ===== Inicio ===== */
-(async()=>{try{const s=await kget('state');if(s&&s.items)S=Object.assign(S,s);S.meta=S.meta||{lastBackup:0};$('#st').textContent=S.items.length?'✓ Datos cargados':''}
+(async()=>{try{const s=await kget('state');if(s&&s.items)S=Object.assign(S,s);S.meta=S.meta||{lastBackup:0};if($('#st'))$('#st').textContent=S.items.length?'✓ Datos cargados':''}
  catch(x){noSave=true;$('#warn').hidden=false;$('#warn').textContent='⚠️ No se pudo abrir el almacenamiento del navegador (¿modo privado?). Nada se guardará: exporta lo que hagas.'}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
  S.items.forEach(i=>{if(i.layer==='Importados'&&!i.ok)i.ok=ik(i)});
@@ -769,7 +769,6 @@ $('#bs').onclick=()=>loadCasas(true);
  setInterval(()=>{if(!document.hidden)loadCasas(false)},60000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-_lastCasasFetch>20000)loadCasas(false)});
  window.addEventListener('focus',()=>{if(Date.now()-_lastCasasFetch>20000)loadCasas(false)});
- try{const ks=(await kkeys()).filter(k=>String(k).startsWith('snap:')).sort();if(!ks.length||Date.now()-(+ks[ks.length-1].slice(5))>6*36e5)await snapshot('inicio')}catch(_){}
- if(!noSave&&S.items.length&&Date.now()-(S.meta.lastBackup||0)>7*864e5){const w=$('#warn');w.hidden=false;w.innerHTML='💾 Hace más de 7 días no descargas una copia completa. <button id="wb">Hacer copia</button>';$('#wb').onclick=()=>{$('#bb').click();$('#dj')&&0}}})();
+ try{const ks=(await kkeys()).filter(k=>String(k).startsWith('snap:')).sort();if(!ks.length||Date.now()-(+ks[ks.length-1].slice(5))>6*36e5)await snapshot('inicio')}catch(_){}})();
 </script></body></html>
 
