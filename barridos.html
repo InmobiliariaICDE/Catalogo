@@ -96,20 +96,30 @@ details{margin-bottom:10px}summary{cursor:pointer;font-weight:600;color:var(--pd
 .mm-ft{display:flex;align-items:center;justify-content:space-between;padding:8px 14px 10px;border-top:1px solid #e8eaed;background:#fff;font-size:12px;color:#5f6368}
 .mm-ft a{color:#1a73e8;text-decoration:none;font-weight:500}.mm-ft a:hover{text-decoration:underline}
 body.embed #lpanel{display:none!important}
-body.embed #mw .map-q-wrap{position:absolute;top:10px;left:54px;z-index:900;width:min(320px,calc(100% - 110px))}
+body.embed #mw .map-q-wrap{position:absolute;top:10px;left:54px;z-index:900;width:min(340px,calc(100% - 110px))}
 body.embed #mw .map-q-wrap input{margin:0;background:#fff;border:1px solid #dadce0;border-radius:8px;padding:9px 12px;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+body.embed #mw .map-q-wrap.open input{border-radius:8px 8px 0 0}
+.q-box{position:relative}
+#qSug{position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid #dadce0;border-top:0;border-radius:0 0 8px 8px;box-shadow:0 4px 12px rgba(0,0,0,.22);max-height:270px;overflow-y:auto;z-index:1200}
+.qs-it{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;border-top:1px solid #f1f3f4;font-size:13px;color:#202124;background:#fff}
+.qs-it:hover{background:#f1f3f4}
+.qs-ic{flex:none;width:18px;text-align:center;color:#5f6368;font-size:15px}
+.qs-tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qs-tx b{font-weight:600;color:#202124}
+.qs-tx span{color:#70757a;margin-left:4px;font-size:12.5px}
 </style></head><body>
 <div id="app">
 <header><a id="btnBackHome" href="index.html" title="Volver al inicio" style="color:#fff;text-decoration:none;background:#ffffff26;padding:8px 10px;border-radius:10px;font-size:14px">←<span class="lbl"> Inicio</span></a><b>🗺️ Mapa de Barridos</b><span id="st"></span>
 <a id="btnOpenFull" href="barridos.html" target="_blank" rel="noopener" hidden title="Abrir en pestaña completa" style="color:#fff;text-decoration:none;background:#ffffff26;padding:8px 10px;border-radius:10px;font-size:14px">⛶<span class="lbl"> Ampliar</span></a><button id="bs" title="Actualizar casas del Sheet">🏠<span class="lbl"> Casas</span></button><button id="bi" title="Importar">📥<span class="lbl"> Importar</span></button><button id="be" title="Exportar">📤<span class="lbl"> Exportar</span></button><button id="bb" title="Copias de seguridad">💾<span class="lbl"> Copias</span></button></header>
 <div id="warn" hidden></div>
-<main><aside id="lpanel"><button id="lhd" aria-label="Ampliar o reducir"></button><div id="lv"><select id="fl"></select><input id="q" placeholder="🔍 Buscar por nombre o dato…"><div id="cnt" class="m" style="margin:2px 4px 6px"></div><div id="ul"></div></div></aside><div id="mw"><div id="map"></div><button id="fab" aria-label="Agregar">＋</button></div>
+<main><aside id="lpanel"><button id="lhd" aria-label="Ampliar o reducir"></button><div id="lv"><select id="fl"></select><div id="qBox" class="q-box"><input id="q" placeholder="🔍 Buscar dirección, barrio o código…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><div id="qSug" hidden></div></div><div id="cnt" class="m" style="margin:2px 4px 6px"></div><div id="ul"></div></div></aside><div id="mw"><div id="map"></div><button id="fab" aria-label="Agregar">＋</button></div>
 <div id="panel" hidden><button id="hd" aria-label="Ampliar o reducir"></button><div id="ev"></div></div></main>
-<script>if(location.search.includes('embed=1')||window.self!==window.top){document.body.classList.add('embed');var b=document.getElementById('btnBackHome'),f=document.getElementById('btnOpenFull'),q=document.getElementById('q'),mw=document.getElementById('mw');if(b)b.hidden=true;if(f)f.hidden=false;if(q&&mw){var w=document.createElement('div');w.className='map-q-wrap';w.appendChild(q);mw.appendChild(w);}}</script>
+<script>if(location.search.includes('embed=1')||window.self!==window.top){document.body.classList.add('embed');var b=document.getElementById('btnBackHome'),f=document.getElementById('btnOpenFull'),qb=document.getElementById('qBox'),mw=document.getElementById('mw');if(b)b.hidden=true;if(f)f.hidden=false;if(qb&&mw){var w=document.createElement('div');w.className='map-q-wrap';w.appendChild(qb);mw.appendChild(w);}}</script>
 </div>
 <input type="file" id="fi" multiple hidden><div id="toast" hidden></div><div id="bar" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script defer src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDoeGgX0VRgHY1wXjm4Z0SPZp9R4EBkUF0&libraries=places&loading=async"></script>
 <script>
 //<LOGIC>
 const TZ='America/Bogota';
@@ -277,18 +287,18 @@ function matchBarrioName(raw,pt){
  return'LAS GRANJAS';
 }
 const openKeys=new Set(['f:barrios','b:LAS GRANJAS','m:LAS GRANJAS']),hideKeys=new Set();
-let MCASAS=[],selM=null,adminFilterCodes=null;
+let MCASAS=[],selM=null,adminFilterCodes=null,_qAddrMode=false;
 function isItemHidden(it){
  const c=folderCat(it);if(hideKeys.has('f:'+c))return true;
  if(c==='barrios'){const b=it._barrio||'OTROS';if(hideKeys.has('b:'+b))return true}
  return false;
 }
 function isMatrizHidden(b){return hideKeys.has('f:barrios')||hideKeys.has('b:'+b)||hideKeys.has('m:'+b)}
-function baseVisible(){const f=$('#fl').value,q=$('#q').value.toLowerCase();return S.items.filter(i=>!dupOld(i)&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!adminFilterCodes||i.geom.t!=='Point'||adminFilterCodes.has(codeOf(i.name)))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
+function baseVisible(){const f=$('#fl').value,q=_qAddrMode?'':$('#q').value.toLowerCase();return S.items.filter(i=>!dupOld(i)&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!adminFilterCodes||i.geom.t!=='Point'||adminFilterCodes.has(codeOf(i.name)))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
 function visible(){return baseVisible().filter(i=>!isItemHidden(i))}
 function renderCasasMap(){
  if(typeof casas==='undefined')return;
- casas.clearLayers();const q=$('#q').value.toLowerCase(),f=$('#fl').value;
+ casas.clearLayers();const q=_qAddrMode?'':$('#q').value.toLowerCase(),f=$('#fl').value;
  if(f!=='all')return;
  for(const m of MCASAS){
   if(isMatrizHidden(m.barrio))continue;
@@ -384,7 +394,68 @@ $('#ul').onclick=x=>{
  const mi=x.target.closest('[data-mid]');
  if(mi){const m=MCASAS.find(o=>o.id===mi.dataset.mid);if(!m)return;selM=m.id;hideKeys.delete('f:barrios');hideKeys.delete('b:'+m.barrio);hideKeys.delete('m:'+m.barrio);if(sel)closeEd();else render();map.setView(m.c,Math.max(map.getZoom(),18));if(m.mk)m.mk.openPopup();return}
  const d=x.target.closest('[data-id]');if(d)select(d.dataset.id)};
-$('#fl').onchange=$('#q').oninput=render;
+$('#fl').onchange=render;
+let _acSvc=null,_plSvc=null,_qTm=null,_searchPin=null,_qSugList=[];
+const _qSug=$('#qSug'),_qWrap=$('#qBox').parentElement;
+function hideQSug(){_qSug.hidden=true;_qSug.innerHTML='';if(_qWrap)_qWrap.classList.remove('open')}
+function dropSearchPin(lat,lng,label){
+ if(_searchPin)try{map.removeLayer(_searchPin)}catch(_){}
+ const ic=L.divIcon({className:'',html:'<div style="width:16px;height:16px;border-radius:50%;background:#ea4335;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45)"></div>',iconSize:[16,16],iconAnchor:[8,8]});
+ _searchPin=L.marker([lat,lng],{icon:ic,zIndexOffset:1500}).addTo(map).bindPopup(`<div style="font:13px/1.4 Roboto,Arial,sans-serif"><b>📍 ${H(label)}</b><br><a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener" style="color:#1a73e8">Abrir en Google Maps ↗</a></div>`).openPopup();
+ map.setView([lat,lng],17);
+}
+function renderQSug(list){
+ _qSugList=list;
+ if(!list.length){hideQSug();return}
+ _qSug.innerHTML=list.map((s,i)=>`<div class="qs-it" data-qi="${i}"><span class="qs-ic">📍</span><div class="qs-tx"><b>${H(s.main)}</b>${s.sec?`<span>${H(s.sec)}</span>`:''}</div></div>`).join('');
+ _qSug.hidden=false;if(_qWrap)_qWrap.classList.add('open');
+}
+async function fetchQSug(raw){
+ const q=raw.trim();if(q.length<2){hideQSug();return}
+ const lq=q.toLowerCase(),sq=(lq.includes('neiva')||lq.includes('huila')||lq.includes('colombia'))?q:q+', Neiva, Huila';
+ if(typeof google!=='undefined'&&google.maps&&google.maps.places){
+  try{
+   if(!_acSvc)_acSvc=new google.maps.places.AutocompleteService();
+   _acSvc.getPlacePredictions({input:sq,componentRestrictions:{country:'co'},locationBias:{center:{lat:2.935,lng:-75.281},radius:15000}},async(preds,st)=>{
+    if($('#q').value.trim()!==q)return;
+    if(st===google.maps.places.PlacesServiceStatus.OK&&preds&&preds.length){
+     renderQSug(preds.slice(0,5).map(p=>({main:p.structured_formatting?p.structured_formatting.main_text:p.description.split(',')[0].trim(),sec:p.structured_formatting?p.structured_formatting.secondary_text:p.description.split(',').slice(1).join(',').trim(),full:p.description,placeId:p.place_id})));
+    }else{renderQSug(await fetchNomSug(sq))}
+   });
+   return;
+  }catch(_){}
+ }
+ renderQSug(await fetchNomSug(sq));
+}
+async function fetchNomSug(sq){
+ try{
+  const r=await fetch('https://nominatim.openstreetmap.org/search?q='+encodeURIComponent(sq)+'&format=json&addressdetails=1&limit=5&countrycodes=co');
+  if(!r.ok)return[];
+  const d=await r.json();
+  return d.map(it=>{const pts=it.display_name.split(',');return{main:pts[0].trim(),sec:pts.slice(1,4).map(x=>x.trim()).join(', '),full:it.display_name,lat:+it.lat,lng:+it.lon}});
+ }catch(_){return[]}
+}
+_qSug.onclick=x=>{
+ const el=x.target.closest('[data-qi]');if(!el)return;
+ const s=_qSugList[+el.dataset.qi];if(!s)return;
+ $('#q').value=s.full||s.main;_qAddrMode=true;hideQSug();render();
+ if(s.lat!=null&&s.lng!=null){dropSearchPin(s.lat,s.lng,s.full||s.main);return}
+ if(s.placeId&&typeof google!=='undefined'&&google.maps&&google.maps.places){
+  if(!_plSvc)_plSvc=new google.maps.places.PlacesService(document.createElement('div'));
+  _plSvc.getDetails({placeId:s.placeId,fields:['geometry','formatted_address','name']},(pl,st)=>{
+   if(st===google.maps.places.PlacesServiceStatus.OK&&pl&&pl.geometry&&pl.geometry.location){
+    dropSearchPin(pl.geometry.location.lat(),pl.geometry.location.lng(),pl.formatted_address||s.full);
+   }
+  });
+ }
+};
+$('#q').oninput=()=>{
+ _qAddrMode=false;
+ if(!$('#q').value.trim()&&_searchPin){try{map.removeLayer(_searchPin)}catch(_){}_searchPin=null}
+ render();clearTimeout(_qTm);_qTm=setTimeout(()=>fetchQSug($('#q').value),250);
+};
+$('#q').onkeydown=x=>{if(x.key==='Escape')hideQSug()};
+document.addEventListener('click',x=>{if(!x.target.closest('#qBox'))hideQSug()});
 
 /* ===== Editor ===== */
 const F=[
