@@ -93,8 +93,10 @@ details{margin-bottom:10px}summary{cursor:pointer;font-weight:600;color:var(--pd
 .mm-tbl td:first-child{width:42%;font-weight:700;color:#202124;padding-right:10px}
 .mm-tbl td:last-child{color:#3c4043;word-break:break-word}
 .mm-tbl a{color:#1a73e8;text-decoration:none}.mm-tbl a:hover{text-decoration:underline}
-.mm-ft{display:flex;align-items:center;justify-content:space-between;padding:8px 14px 10px;border-top:1px solid #e8eaed;background:#fff;font-size:12px;color:#5f6368}
+.mm-ft{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 14px 10px;border-top:1px solid #e8eaed;background:#fff;font-size:12px;color:#5f6368}
 .mm-ft a{color:#1a73e8;text-decoration:none;font-weight:500}.mm-ft a:hover{text-decoration:underline}
+.mm-mv-btn{background:#e8f0fe;color:#1a73e8;border:1px solid #d2e3fc;border-radius:6px;padding:4px 9px;font-size:11.5px;font-weight:600;cursor:pointer;line-height:1.2}
+.mm-mv-btn:hover{background:#d2e3fc}
 body.embed #lpanel{display:none!important}
 body.embed #mw .map-q-wrap{position:absolute;top:10px;left:54px;z-index:900;width:min(340px,calc(100% - 110px))}
 body.embed #mw .map-q-wrap input{margin:0;background:#fff;border:1px solid #dadce0;border-radius:8px;padding:9px 12px;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
@@ -304,8 +306,8 @@ function renderCasasMap(){
   if(isMatrizHidden(m.barrio))continue;
   if(adminFilterCodes&&!adminFilterCodes.has(ck(m.p)))continue;
   if(q&&!m.search.includes(q))continue;
-  const mk=L.marker(m.c,{icon:pinIcon(m.title,1),zIndexOffset:500}).bindTooltip(m.tip).bindPopup(casaPop(m.p,m.c),{className:'mm-pop',maxWidth:350,minWidth:320});
-  mk.on('click',()=>{selM=m.id;if(sel)closeEd();else renderTree()});
+  const mk=L.marker(m.c,{icon:pinIcon(m.title,1),zIndexOffset:500}).bindTooltip(m.tip).bindPopup(casaPop(m.p,m.c,m.id),{className:'mm-pop',maxWidth:350,minWidth:320});
+  mk.on('click',x=>{if(mode){map.fire('click',x);return}selM=m.id;if(sel)closeEd();else renderTree()});
   mk.addTo(casas);m.mk=mk;
  }
 }
@@ -567,14 +569,15 @@ $('#lhd').onclick=()=>$('#lpanel').classList.toggle('big');
 /* ===== Agregar / dibujar ===== */
 function newItem(geom){const it={id:uid(),name:'Nuevo '+TN[geom.t].toLowerCase(),attrs:F.filter(f=>!f.more).map(f=>({k:f.k,v:''})),notes:'',photos:[],geom,layer:bogDate(),folder:'',created:new Date().toISOString(),color:'#2563eb',styleUrl:'',inline:''};S.items.push(it);save();$('#q').value='';$('#fl').value='all';nf=it.id;select(it.id)}
 function drawTmp(){tmp.clearLayers();if(!mode||mode.k!=='draw')return;const p=mode.pts.map(ll);mode.pts.forEach(c=>tmp.addLayer(L.circleMarker(ll(c),{radius:5,color:'#2563eb'})));if(p.length>1)tmp.addLayer(L.polyline(mode.t==='Polygon'&&p.length>2?[...p,p[0]]:p,{color:'#2563eb',dashArray:'5 5'}))}
-function bar(){const b=$('#bar');drawTmp();if(!mode){b.hidden=true;return}b.hidden=false;
- b.innerHTML=(mode.k==='draw'?`<span>${mode.pts.length} puntos</span><button id="bu">↩</button><button class="p" id="bf">Terminar</button>`:'<span>Toca el mapa</span>')+'<button id="bc">Cancelar</button>';
- $('#bc').onclick=()=>{const id=mode.id;mode=null;bar();if(id)select(id)};
+function bar(){const b=$('#bar');drawTmp();if(!mode){b.hidden=true;$('#map').style.cursor='';return}b.hidden=false;$('#map').style.cursor=mode.k==='moveCasa'?'crosshair':'';
+ b.innerHTML=(mode.k==='draw'?`<span>${mode.pts.length} puntos</span><button id="bu">↩</button><button class="p" id="bf">Terminar</button>`:mode.k==='moveCasa'?`<span>📍 Toca el mapa para mover: <b>${H(mode.title||'')}</b></span>`:'<span>Toca el mapa</span>')+'<button id="bc">Cancelar</button>';
+ $('#bc').onclick=()=>{const id=mode.id,k=mode.k;mode=null;bar();if(id&&k!=='moveCasa')select(id)};
  if(mode.k==='draw'){$('#bu').onclick=()=>{mode.pts.pop();bar()};$('#bf').onclick=()=>{const n=mode.t==='Polygon'?3:2;if(mode.pts.length<n)return toast('Faltan puntos (mínimo '+n+')');
   const g=mode.t==='Polygon'?{t:'Polygon',c:[[...mode.pts,mode.pts[0]]]}:{t:'LineString',c:mode.pts},id=mode.id;mode=null;bar();if(id){const it=get(id);it.geom=g;touch(it);select(id)}else newItem(g)}}}
 map.on('click',x=>{if(!mode)return;const c=[+x.latlng.lng.toFixed(7),+x.latlng.lat.toFixed(7)];
  if(mode.k==='pt'){mode=null;bar();newItem({t:'Point',c})}
  else if(mode.k==='move'){const it=get(mode.id);it.geom={t:'Point',c};touch(it);mode=null;bar();select(it.id)}
+ else if(mode.k==='moveCasa'){const m=MCASAS.find(o=>o.id===mode.id);mode=null;bar();if(!m)return;const lat=+x.latlng.lat.toFixed(6),lng=+x.latlng.lng.toFixed(6);m.c=[lat,lng];m.p['Latitud']=String(lat);m.p['Longitud']=String(lng);m.barrio=matchBarrioName(m.p['Barrio'],m.c);render();if(m.mk)m.mk.openPopup();saveCasaCoords(m.p['Código'],lat,lng)}
  else{mode.pts.push(c);bar()}});
 $('#fab').onclick=()=>{const m=modal('<h3>¿Qué quieres agregar?</h3><button class="opt p" id="a0">📍 Punto en mi ubicación actual</button><button class="opt" id="a1">👆 Punto: tocar en el mapa</button><button class="opt" id="a2">〰️ Línea</button><button class="opt" id="a3">⬠ Polígono</button><button class="cl">Cerrar</button>');
  const go=m2=>{m.remove();if(sel)closeEd();mode=m2;bar()};
@@ -661,7 +664,17 @@ const fmtName=p=>{const cod=String(p['Código']||'').trim(),t=nz(p['Tipo de inmu
 const ck=p=>{const s=String(p['Código']||'').trim();return s.replace(/\D/g,'')||s};
 const _mmImgs={};
 window.mmNav=(k,d)=>{const a=_mmImgs[k];if(!a||a.length<2)return;const im=document.getElementById('mm-img-'+k),ct=document.getElementById('mm-cnt-'+k);if(!im)return;let i=(+(im.dataset.i||0)+d+a.length)%a.length;im.dataset.i=i;im.src=a[i].replace(/=w\d+$/,'=w600');if(ct)ct.textContent=`${i+1} de ${a.length}`};
-function casaPop(p,c){const k=ck(p)||('x'+Math.round(c[0]*1e5));const imgs=String(p['Imagenes']||'').split('|').map(u=>u.trim()).filter(u=>/^https?:/.test(u));if(imgs.length)_mmImgs[k]=imgs;const g=v=>H(v||'');
+window.moveCasa=id=>{const m=MCASAS.find(o=>o.id===id);if(!m)return;map.closePopup();if(sel)closeEd();mode={k:'moveCasa',id,title:m.title};bar()};
+async function saveCasaCoords(codigo,lat,lng){
+ const cod=String(codigo||'').trim();if(!cod)return toast('Propiedad sin código');
+ toast('Guardando ubicación en Matriz…');
+ try{
+  await fetch(SHEET_BASE,{method:'POST',body:JSON.stringify({action:'saveCoords',codigo:cod,lat:String(lat),lng:String(lng)})});
+  if(window.parent!==window)window.parent.postMessage({type:'coordsUpdated',codigo:cod,lat:String(lat),lng:String(lng)},'*');
+  toast('✓ Ubicación de '+cod+' actualizada en la Matriz');
+ }catch(_){toast('⚠️ Error enviando coordenadas a la Matriz')}
+}
+function casaPop(p,c,mid){const k=ck(p)||('x'+Math.round(c[0]*1e5));const imgs=String(p['Imagenes']||'').split('|').map(u=>u.trim()).filter(u=>/^https?:/.test(u));if(imgs.length)_mmImgs[k]=imgs;const g=v=>H(v||'');
  const prRaw=String(p['Precio']||'').replace(/[^\d]/g,'');const prFmt=prRaw?'$'+Number(prRaw).toLocaleString('es-CO'):'';
  const arRaw=String(p['Área Construida']||'').trim();const arFmt=arRaw?(/m2|m²/i.test(arRaw)?arRaw:arRaw+' m²'):'';
  const gf=String(p['Google Fotos']||'').trim();
@@ -679,7 +692,7 @@ function casaPop(p,c){const k=ck(p)||('x'+Math.round(c[0]*1e5));const imgs=Strin
  ].filter(r=>r[1]!==undefined&&r[1]!==null&&String(r[1]).trim()!=='').map(r=>`<tr><td>${r[0]}:</td><td>${g(r[1])}</td></tr>`).join('')
  +( /^https?:/.test(gf)?`<tr><td>Fotos:</td><td><a href="${e(gf)}" target="_blank" rel="noopener">${g(gf)}</a></td></tr>`:'' );
  const gal=imgs.length?`<div class="mm-gal"><img id="mm-img-${e(k)}" data-i="0" referrerpolicy="no-referrer" src="${e(imgs[0].replace(/=w\d+$/,'=w600'))}" onclick="mmNav('${e(k)}',1)" onerror="this.parentElement.remove()"><div class="mm-gal-bar">${imgs.length>1?`<button class="mm-gal-btn" onclick="event.stopPropagation();mmNav('${e(k)}',-1)">‹</button>`:''}<span id="mm-cnt-${e(k)}">1 de ${imgs.length}</span>${imgs.length>1?`<button class="mm-gal-btn" onclick="event.stopPropagation();mmNav('${e(k)}',1)">›</button>`:''}</div></div>`:'';
- return `<div class="mm-hd">${H(fmtName(p))}</div>${gal}<div class="mm-body"><table class="mm-tbl">${rows}</table></div><div class="mm-ft"><span>📍 ${c[0].toFixed(5)}, ${c[1].toFixed(5)}</span><a href="https://www.google.com/maps?q=${c[0]},${c[1]}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a></div>`}
+ return `<div class="mm-hd">${H(fmtName(p))}</div>${gal}<div class="mm-body"><table class="mm-tbl">${rows}</table></div><div class="mm-ft"><span>📍 ${c[0].toFixed(5)}, ${c[1].toFixed(5)}</span>${mid?`<button type="button" class="mm-mv-btn" onclick="moveCasa('${e(mid)}')">✏️ Mover pin</button>`:''}<a href="https://www.google.com/maps?q=${c[0]},${c[1]}" target="_blank" rel="noopener">Google Maps ↗</a></div>`}
 async function loadCasas(manual){
  try{const d=await fetchCasas();
   assignBarrios();
