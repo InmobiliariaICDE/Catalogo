@@ -277,14 +277,14 @@ function matchBarrioName(raw,pt){
  return'LAS GRANJAS';
 }
 const openKeys=new Set(['f:barrios','b:LAS GRANJAS','m:LAS GRANJAS']),hideKeys=new Set();
-let MCASAS=[],selM=null;
+let MCASAS=[],selM=null,adminFilterCodes=null;
 function isItemHidden(it){
  const c=folderCat(it);if(hideKeys.has('f:'+c))return true;
  if(c==='barrios'){const b=it._barrio||'OTROS';if(hideKeys.has('b:'+b))return true}
  return false;
 }
 function isMatrizHidden(b){return hideKeys.has('f:barrios')||hideKeys.has('b:'+b)||hideKeys.has('m:'+b)}
-function baseVisible(){const f=$('#fl').value,q=$('#q').value.toLowerCase();return S.items.filter(i=>!dupOld(i)&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
+function baseVisible(){const f=$('#fl').value,q=$('#q').value.toLowerCase();return S.items.filter(i=>!dupOld(i)&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!adminFilterCodes||i.geom.t!=='Point'||adminFilterCodes.has(codeOf(i.name)))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
 function visible(){return baseVisible().filter(i=>!isItemHidden(i))}
 function renderCasasMap(){
  if(typeof casas==='undefined')return;
@@ -292,12 +292,25 @@ function renderCasasMap(){
  if(f!=='all')return;
  for(const m of MCASAS){
   if(isMatrizHidden(m.barrio))continue;
+  if(adminFilterCodes&&!adminFilterCodes.has(ck(m.p)))continue;
   if(q&&!m.search.includes(q))continue;
   const mk=L.marker(m.c,{icon:pinIcon(m.title,1),zIndexOffset:500}).bindTooltip(m.tip).bindPopup(casaPop(m.p,m.c),{className:'mm-pop',maxWidth:350,minWidth:320});
   mk.on('click',()=>{selM=m.id;if(sel)closeEd();else renderTree()});
   mk.addTo(casas);m.mk=mk;
  }
 }
+function fitAdminFilter(){
+ if(!adminFilterCodes)return;
+ const pts=[];casas.eachLayer(l=>{if(l.getLatLng)pts.push(l.getLatLng())});
+ if(pts.length===1)map.setView(pts[0],Math.max(map.getZoom(),17));
+ else if(pts.length>1)map.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:16});
+}
+window.addEventListener('message',ev=>{
+ if(!ev.data||ev.data.type!=='adminFilter')return;
+ adminFilterCodes=ev.data.hasActiveFilter?new Set((ev.data.codes||[]).map(c=>String(c).replace(/\D/g,'')||String(c).trim())):null;
+ render();
+ if(adminFilterCodes)fitAdminFilter();
+});
 function renderTree(){
  const f=$('#fl').value,q=$('#q').value.toLowerCase(),v=baseVisible();
  if(f==='__trash'){
@@ -568,7 +581,7 @@ async function loadCasas(manual){
   for(const p of d){const c=coords(p);if(!c)continue;n++;
    const title=fmtName(p),barrio=matchBarrioName(p['Barrio'],c);
    list.push({id:'m_'+(ck(p)||n),p,c,title,barrio,tip:title,search:(title+' '+(p['Nombre']||'')+' '+(p['Barrio']||'')+' '+(p['Tipo de inmueble']||'')).toLowerCase()})}
-  MCASAS=list;render();
+  MCASAS=list;render();if(adminFilterCodes)fitAdminFilter();
    if(manual)toast('Casas del Sheet: '+n+' con coordenadas (de '+d.length+' en la matriz)')}
  catch(_){if(manual)toast('No se pudieron cargar las casas del Sheet')}}
 $('#bs').onclick=()=>loadCasas(true);
