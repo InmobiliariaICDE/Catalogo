@@ -508,26 +508,27 @@ async function fetchCasas(){const j=a=>fetch(SHEET_BASE+'?action='+a+'&t='+Date.
  try{const d=await j('getMapPoints');if(Array.isArray(d))return d}catch(_){}
  const d=await j('getData');if(!Array.isArray(d))throw 0;fetchCasas.fb=1;return d}
 const casas=L.layerGroup().addTo(map);LC.addOverlay(casas,'🏠 Casas del Sheet');
-let CM={};
+let dupIds=new Set();
 const codeOf=s=>{const m=String(s||'').match(/^\s*(\d+)/);return m?m[1]:''};
-const dupOld=i=>(i.layer==='Importados'||i.layer==='Editados')&&!!CM[codeOf(i.name)];
+const dupOld=i=>(i.layer==='Importados'||i.layer==='Editados')&&dupIds.has(i.id);
 const num=v=>{const n=parseFloat(String(v??'').trim().replace(',','.'));return isNaN(n)?null:n};
 function coords(p){let a=num(p['Latitud']),o=num(p['Longitud']);if(a===null||o===null||(!a&&!o))return null;if(Math.abs(a)>90&&Math.abs(o)<=90)[a,o]=[o,a];if(Math.abs(a)>90||Math.abs(o)>180)return null;return[a,o]}
 const nz=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 const fmtName=p=>{const cod=String(p['Código']||'').trim(),t=nz(p['Tipo de inmueble']),mid=(t==='apartamento'||t==='apto')?'Apto':t==='casa lote'?'Casa lote':t==='lote'?'Lote':'';let m=+String(p['Precio']||'').replace(/[^\d]/g,'')||0;if(m>=1e5)m/=1e6;const ms=m?(Math.round(m*10)/10).toString().replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.'):'';return cod+'-'+mid+'\u2705'+(ms?'$'+ms+'mlls':'')};
 const ck=p=>{const s=String(p['Código']||'').trim();return s.replace(/\D/g,'')||s};
-function casaPop(p,c){const old=(CM[ck(p)]||[]).join(' · ');const img=String(p['Imagenes']||'').split('|').find(u=>/^https?:/.test(u));const g=k=>H(p[k]||'');
+function casaPop(p,c){const img=String(p['Imagenes']||'').split('|').find(u=>/^https?:/.test(u));const g=k=>H(p[k]||'');
  const rows=[['Tipo','Tipo de inmueble'],['Barrio','Barrio'],['Contrato','Contrato'],['Hab.','Habitaciones'],['Baños','Baños'],['Garaje','Garaje'],['Área','Área Construida']].filter(r=>p[r[1]]).map(r=>`<div><span style="color:#64748b">${r[0]}:</span> ${g(r[1])}</div>`).join('');
- return `<div style="min-width:200px;max-width:240px">${img?`<img referrerpolicy="no-referrer" src="${e(img.replace(/=w\d+$/,'=w400'))}" style="width:100%;height:130px;object-fit:cover;border-radius:10px;margin-bottom:6px" onerror="this.remove()">`:''}<b>${H(fmtName(p))}</b>${p['Nombre']?`<div class="m">${g('Nombre')}</div>`:''}${old?`<div class="m">Anterior: ${H(old)}</div>`:''}<div style="color:#16a34a;font-weight:700">${g('Precio')}</div><div class="m">Cód. ${g('Código')}</div>${rows}<a href="https://www.google.com/maps?q=${c[0]},${c[1]}" target="_blank" rel="noopener">📍 Abrir en Google Maps</a></div>`}
+ return `<div style="min-width:200px;max-width:240px">${img?`<img referrerpolicy="no-referrer" src="${e(img.replace(/=w\d+$/,'=w400'))}" style="width:100%;height:130px;object-fit:cover;border-radius:10px;margin-bottom:6px" onerror="this.remove()">`:''}<b>${H(fmtName(p))}</b>${p['Nombre']?`<div class="m">${g('Nombre')}</div>`:''}<div style="color:#16a34a;font-weight:700">${g('Precio')}</div><div class="m">Cód. ${g('Código')}</div>${rows}<a href="https://www.google.com/maps?q=${c[0]},${c[1]}" target="_blank" rel="noopener">📍 Abrir en Google Maps</a></div>`}
 async function loadCasas(manual){
  try{const d=await fetchCasas();
   assignBarrios();
-  const cm={};for(const p of d){if(coords(p)&&ck(p))cm[ck(p)]=[]}
-   for(const i of S.items)if(!i.deleted&&(i.layer==='Importados'||i.layer==='Editados')&&i.name){const k=codeOf(i.name);if(cm[k])cm[k].push(i.name)}
-   CM=cm;const list=[];let n=0;
+  const byCode={};for(const p of d){const c=coords(p),k=ck(p);if(c&&k)(byCode[k]=byCode[k]||[]).push(c)}
+  const dups=new Set();
+  for(const i of S.items)if(!i.deleted&&(i.layer==='Importados'||i.layer==='Editados')&&i.name&&i.geom&&i.geom.t==='Point'){const cs=byCode[codeOf(i.name)];if(cs&&cs.some(c=>Math.abs(i.geom.c[1]-c[0])<0.002&&Math.abs(i.geom.c[0]-c[1])<0.002))dups.add(i.id)}
+  dupIds=dups;const list=[];let n=0;
   for(const p of d){const c=coords(p);if(!c)continue;n++;
-   const title=fmtName(p),barrio=matchBarrioName(p['Barrio'],c),tip=[...new Set([title].concat(CM[ck(p)]||[]))].join(' · ');
-   list.push({id:'m_'+(ck(p)||n),p,c,title,barrio,tip,search:(title+' '+(p['Nombre']||'')+' '+(p['Barrio']||'')+' '+(p['Tipo de inmueble']||'')+' '+tip).toLowerCase()})}
+   const title=fmtName(p),barrio=matchBarrioName(p['Barrio'],c);
+   list.push({id:'m_'+(ck(p)||n),p,c,title,barrio,tip:title,search:(title+' '+(p['Nombre']||'')+' '+(p['Barrio']||'')+' '+(p['Tipo de inmueble']||'')).toLowerCase()})}
   MCASAS=list;render();
    if(manual)toast('Casas del Sheet: '+n+' con coordenadas (de '+d.length+' en la matriz)')}
  catch(_){if(manual)toast('No se pudieron cargar las casas del Sheet')}}
