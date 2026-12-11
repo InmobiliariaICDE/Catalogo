@@ -94,6 +94,10 @@ details{margin-bottom:10px}summary{cursor:pointer;font-weight:600;color:var(--pd
 .pin span.hl{display:none}
 .pin img.bg{width:26px;height:26px;background:#000;border:1px solid #fff;border-radius:4px;box-shadow:0 1px 4px #0008;filter:none}
 .selpin img.bg{outline:3px solid #f59e0b}
+@keyframes cheapPulse{0%,100%{transform:scale(1);opacity:.95;box-shadow:0 0 0 0 rgba(250,204,21,.9),0 0 14px 4px rgba(250,204,21,.85)}50%{transform:scale(1.22);opacity:1;box-shadow:0 0 0 10px rgba(250,204,21,0),0 0 22px 8px rgba(239,68,68,.9)}}
+.cheap-pin .pin{position:relative}
+.cheap-pin .pin::before{content:"";position:absolute;left:-3px;top:-3px;width:32px;height:32px;border-radius:50%;background:radial-gradient(circle,rgba(250,204,21,.95) 0%,rgba(245,158,11,.4) 60%,transparent 100%);animation:cheapPulse 1.1s infinite ease-in-out;z-index:-1;pointer-events:none}
+.cheap-pin .pin img.bg{border-color:#facc15}
 .mm-pop .leaflet-popup-content-wrapper{padding:0;border-radius:3px;box-shadow:0 2px 7px rgba(0,0,0,.3);overflow:hidden}
 .mm-pop .leaflet-popup-content{margin:0;width:336px!important;max-width:calc(100vw - 44px)!important;font-family:Roboto,Arial,sans-serif;color:#202124}
 .mm-pop .leaflet-popup-close-button{top:10px;right:10px;font-size:20px;color:#70757a;width:24px;height:24px;line-height:24px}
@@ -325,15 +329,27 @@ function renderCasasMap(reopenId){
  if(typeof casas==='undefined')return;
  casas.clearLayers();const q=_qAddrMode?'':$('#q').value.toLowerCase(),f=$('#fl').value;
  if(f!=='all')return;
+ let cheapId=null,cheapPrice=Infinity;
  for(const m of MCASAS){
   if(isMatrizHidden(m.barrio))continue;
   if(adminFilterCodes&&!adminFilterCodes.has(ck(m.p)))continue;
   if(q&&!m.search.includes(q))continue;
-  const isSel=selM===m.id;
-  const mk=L.marker(m.c,{icon:pinIcon(m.title,1),zIndexOffset:isSel?2000:500}).bindTooltip(m.tip).bindPopup(()=>casaPop(m.p,m.c,m.id),{className:'mm-pop',maxWidth:350,minWidth:320});
+  if(bKey(m.barrio)!=='granjas')continue;
+  const tp=nz(m.p['Tipo de inmueble']);
+  if(tp&&!tp.startsWith('casa'))continue;
+  const pr=+String(m.p['Precio']||'').replace(/[^\d]/g,'')||0;
+  if(pr>0&&pr<cheapPrice){cheapPrice=pr;cheapId=m.id}
+ }
+ for(const m of MCASAS){
+  if(isMatrizHidden(m.barrio))continue;
+  if(adminFilterCodes&&!adminFilterCodes.has(ck(m.p)))continue;
+  if(q&&!m.search.includes(q))continue;
+  const isSel=selM===m.id,isCheap=m.id===cheapId;
+  const mk=L.marker(m.c,{icon:pinIcon(m.title,1),zIndexOffset:isSel?2000:isCheap?1500:500}).bindTooltip(isCheap?'💡 Más económica de Granjas · '+m.tip:m.tip).bindPopup(()=>casaPop(m.p,m.c,m.id),{className:'mm-pop',maxWidth:350,minWidth:320});
   mk.on('click',()=>{if(mode){map.fire('click',{latlng:mk.getLatLng()});return}selM=m.id;if(sel)closeEd();else renderTree()});
   mk.addTo(casas);m.mk=mk;
   if(isSel&&mk._icon)mk._icon.classList.add('selpin');
+  if(isCheap&&mk._icon)mk._icon.classList.add('cheap-pin');
   if(reopenId&&reopenId===m.id)setTimeout(()=>mk.openPopup(),40);
  }
 }
