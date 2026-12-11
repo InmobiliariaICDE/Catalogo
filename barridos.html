@@ -633,6 +633,38 @@ $('#fab').onclick=()=>{const m=modal('<h3>¿Qué quieres agregar?</h3><button cl
 
 /* ===== Captura rápida en moto, Por llamar y Finalizar recorrido ===== */
 const EMPRESA_WA='573208762117';
+let _tessPromise=null,_tessWorker=null;
+function loadTesseract(){
+ if(window.Tesseract)return Promise.resolve(window.Tesseract);
+ if(_tessPromise)return _tessPromise;
+ _tessPromise=new Promise((res,rej)=>{
+  const s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  s.onload=()=>res(window.Tesseract);
+  s.onerror=()=>{_tessPromise=null;rej(new Error('No se pudo cargar OCR'))};
+  document.head.appendChild(s);
+ });
+ return _tessPromise;
+}
+function extractPhonesFromText(txt){
+ const clean=String(txt||'').replace(/[|!]/g,'1').replace(/(\d)[Oo](\d)/g,'$10$2');
+ const found=new Set();
+ const re=/(?:\+?57[\s.\-]*)?(3\d{2}[\s.\-]?\d{3}[\s.\-]?\d{4}|\d{3}[\s.\-]?\d{4})/g;
+ let m;
+ while((m=re.exec(clean))!==null){
+  let dg=m[1].replace(/\D/g,'');
+  if(dg.length===10||dg.length===7)found.add(dg);
+ }
+ return [...found];
+}
+async function ocrPhoneFromImage(dataUrl){
+ const T=await loadTesseract();
+ if(!_tessWorker){
+  _tessWorker=await T.createWorker('eng');
+ }
+ const {data:{text}}=await _tessWorker.recognize(dataUrl);
+ return extractPhonesFromText(text);
+}
 const pendingCallItems=()=>S.items.filter(i=>!i.deleted&&i.geom&&i.geom.t==='Point'&&i.pendingCall);
 const todayItems=()=>S.items.filter(i=>!i.deleted&&i.geom&&i.geom.t==='Point'&&i.layer===bogDate());
 function updateCallsBadge(){
@@ -658,7 +690,11 @@ function openQuickCapture(){
   </div>
   <input type="file" id="qcF1" accept="image/*" capture="environment" hidden>
   <input type="file" id="qcF2" accept="image/*" multiple hidden>
-  <input id="qcTel" class="qc-tel" type="tel" inputmode="tel" placeholder="📞 Teléfono (ej. 3101234567)">
+  <div class="row" style="gap:6px;margin-bottom:4px">
+   <input id="qcTel" class="qc-tel" type="tel" inputmode="tel" placeholder="📞 Teléfono (ej. 3101234567)" style="flex:1;margin:0">
+   <button type="button" id="qcOcrBtn" title="Leer número de la foto" style="padding:10px 12px;font-weight:700">🔍 Leer</button>
+  </div>
+  <div id="qcOcrSt" class="m" style="font-size:12px;margin-bottom:6px"></div>
   <div class="ch" id="qcTipos" style="margin:6px 0">
    ${['Casa','Casa lote','Lote','Apartamento','Local'].map((t,i)=>`<button type="button" class="c ${i===0?'on':''}" data-t="${t}">${t}</button>`).join('')}
   </div>
@@ -683,7 +719,32 @@ function openQuickCapture(){
   box.innerHTML=photos.map((p,i)=>`<div class="th"><img src="${e(p.data)}"><button type="button" class="px" data-i="${i}">✕</button></div>`).join('');
   box.querySelectorAll('.px').forEach(b=>b.onclick=()=>{photos.splice(+b.dataset.i,1);drawPh()});
  };
- const addFiles=async fs=>{for(const f of fs)try{photos.push({data:await shrink(f)})}catch(_){}drawPh()};
+ const runOcr=async dataUrl=>{
+  const st=m.querySelector('#qcOcrSt'),telIn=m.querySelector('#qcTel');
+  if(!dataUrl||!st||!telIn)return;
+  st.textContent='🔍 Leyendo número de la foto…';
+  try{
+   const nums=await ocrPhoneFromImage(dataUrl);
+   if(!document.body.contains(m))return;
+   if(nums.length){
+    if(!telIn.value.trim())telIn.value=nums[0];
+    st.innerHTML='✓ Detectado: '+nums.map(n=>`<button type="button" class="cod-chip" style="padding:2px 7px;font-size:11.5px" data-num="${n}">${n}</button>`).join(' ');
+    st.querySelectorAll('[data-num]').forEach(b=>b.onclick=()=>{telIn.value=b.dataset.num});
+   }else{
+    st.textContent='No se detectó número claro en la foto (escríbelo manual)';
+   }
+  }catch(_){if(document.body.contains(m))st.textContent='No se pudo leer la foto (escríbelo manual)'}
+ };
+ const addFiles=async fs=>{
+  let firstNew=null;
+  for(const f of fs)try{const data=await shrink(f);photos.push({data});if(!firstNew)firstNew=data}catch(_){}
+  drawPh();
+  if(firstNew&&!m.querySelector('#qcTel').value.trim())runOcr(firstNew);
+ };
+ m.querySelector('#qcOcrBtn').onclick=()=>{
+  if(!photos.length)return toast('Primero toma o sube una foto del aviso');
+  runOcr(photos[photos.length-1].data);
+ };
  m.querySelector('#qcCam').onclick=()=>m.querySelector('#qcF1').click();
  m.querySelector('#qcGal').onclick=()=>m.querySelector('#qcF2').click();
  m.querySelector('#qcF1').onchange=x=>{if(x.target.files.length)addFiles([...x.target.files]);x.target.value=''};
@@ -700,7 +761,7 @@ function openQuickCapture(){
   const tel=m.querySelector('#qcTel').value.trim();
   const nota=m.querySelector('#qcNota').value.trim();
   const cod=freeCode();
-  const name=(cod?cod+'-✅ ':'')+(tipo||'Casa')+(tel?' · '+tel:'');
+  const name=(cod?cod+'-✅ ':'')+(tipo||'Casa');
   const attrs=F.filter(f=>!f.more).map(f=>({k:f.k,v:''}));
   const it={id:uid(),name,attrs,notes:nota,photos,geom:{t:'Point',c:gpsPt},layer:bogDate(),folder:'',created:new Date().toISOString(),color:'#2563eb',styleUrl:'',inline:'',pendingCall:true};
   if(tel)setv(it,'Teléfono:',tel);
