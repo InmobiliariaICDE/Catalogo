@@ -18,6 +18,21 @@ button.p{background:var(--p);color:#fff;border-color:var(--p)}button.d{color:#b9
 main{flex:1;display:flex;flex-direction:column;min-height:0}
 #mw{flex:1;min-height:0;position:relative}#map{position:absolute;inset:0}
 #fab{position:absolute;right:14px;bottom:26px;z-index:900;width:58px;height:58px;border-radius:50%;background:var(--ac);color:#fff;font-size:32px;border:0;box-shadow:0 4px 14px #0005;padding:0}
+#fabQ{position:absolute;right:14px;bottom:94px;z-index:900;width:58px;height:58px;border-radius:50%;background:var(--p);color:#fff;font-size:26px;border:0;box-shadow:0 4px 14px #0005;padding:0;display:flex;align-items:center;justify-content:center}
+.qc-gps{font-size:12px;font-weight:600;padding:4px 9px;border-radius:99px;background:#fef3c7;color:#92400e}
+.qc-gps.ok{background:#ccfbf1;color:#115e59}
+.qc-tel{font-size:19px!important;font-weight:700;letter-spacing:.03em;padding:12px!important}
+.call-card{border:1px solid var(--ln);border-radius:12px;padding:10px;margin-bottom:8px;background:#f8fafc}
+.call-top{display:flex;gap:10px;align-items:flex-start}
+.call-img{width:68px;height:68px;border-radius:10px;object-fit:cover;flex:none;background:#e2e8f0;cursor:pointer}
+.call-info{flex:1;min-width:0}
+.call-info b{display:block;font-size:14.5px;color:var(--ink)}
+.call-info small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.call-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.call-acts a,.call-acts button{flex:1;min-width:78px;padding:7px 8px;font-size:12px;font-weight:600;border-radius:9px;text-align:center;text-decoration:none;border:1px solid var(--ln);background:#fff;color:var(--ink);cursor:pointer}
+.call-acts a.wa{background:#16a34a;color:#fff;border-color:#16a34a}
+.call-acts a.tel{background:#0f766e;color:#fff;border-color:#0f766e}
+.fin-prev{width:100%;font-size:12.5px;background:#f8fafc;border:1px solid var(--ln);border-radius:10px;padding:10px;white-space:pre-wrap;max-height:210px;overflow:auto;font-family:system-ui,sans-serif}
 #lpanel,#panel{height:50%;overflow:auto;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 16px #0002;padding:12px;margin-top:-14px;position:relative;z-index:950}
 #lpanel.big,#panel.big{height:86%}
 #lhd,#hd{width:60px;height:14px;border:0;background:none;display:block;margin:-6px auto 4px;padding:0}#lhd:after,#hd:after{content:"";display:block;width:44px;height:5px;border-radius:3px;background:#cbd5e1;margin:4px auto}
@@ -120,9 +135,9 @@ body.embed #mw .map-q-wrap.open input{border-radius:8px 8px 0 0}
 </style></head><body>
 <div id="app">
 <header><a id="btnBackHome" href="index.html" title="Volver al inicio" style="color:#fff;text-decoration:none;background:#ffffff26;padding:8px 10px;border-radius:10px;font-size:14px">←<span class="lbl"> Inicio</span></a><b>🗺️ Mapa de Barridos</b>
-<a id="btnOpenFull" href="barridos.html" target="_blank" rel="noopener" hidden title="Abrir en pestaña completa" style="color:#fff;text-decoration:none;background:#ffffff26;padding:8px 10px;border-radius:10px;font-size:14px">⛶<span class="lbl"> Ampliar</span></a></header>
+<a id="btnOpenFull" href="barridos.html" target="_blank" rel="noopener" hidden title="Abrir en pestaña completa" style="color:#fff;text-decoration:none;background:#ffffff26;padding:8px 10px;border-radius:10px;font-size:14px">⛶<span class="lbl"> Ampliar</span></a><button id="btnCalls" title="Casas por llamar">📞 <span id="callsCnt">0</span></button><button id="btnFinish" title="Finalizar recorrido">🏁<span class="lbl"> Finalizar</span></button></header>
 <div id="warn" hidden></div>
-<main><aside id="lpanel"><button id="lhd" aria-label="Ampliar o reducir"></button><div id="lv"><select id="fl"></select><div id="qBox" class="q-box"><input id="q" type="text" name="map_filter_x" placeholder="🔍 Buscar en el mapa…" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true"><div id="qSug" hidden></div></div><div id="cnt" class="m" style="margin:2px 4px 6px"></div><div id="ul"></div></div></aside><div id="mw"><div id="map"></div><button id="fab" aria-label="Agregar">＋</button></div>
+<main><aside id="lpanel"><button id="lhd" aria-label="Ampliar o reducir"></button><div id="lv"><select id="fl"></select><div id="qBox" class="q-box"><input id="q" type="text" name="map_filter_x" placeholder="🔍 Buscar en el mapa…" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true"><div id="qSug" hidden></div></div><div id="cnt" class="m" style="margin:2px 4px 6px"></div><div id="ul"></div></div></aside><div id="mw"><div id="map"></div><button id="fabQ" title="Captura rápida en moto" aria-label="Captura rápida">🏍️</button><button id="fab" aria-label="Agregar">＋</button></div>
 <div id="panel" hidden><button id="hd" aria-label="Ampliar o reducir"></button><div id="ev"></div></div></main>
 <script>if(location.search.includes('embed=1')||window.self!==window.top){document.body.classList.add('embed');var b=document.getElementById('btnBackHome'),f=document.getElementById('btnOpenFull'),qb=document.getElementById('qBox'),mw=document.getElementById('mw');if(b)b.hidden=true;if(f)f.hidden=false;if(qb&&mw){var w=document.createElement('div');w.className='map-q-wrap';w.appendChild(qb);mw.appendChild(w);}}</script>
 </div>
@@ -200,7 +215,7 @@ function buildKML(items,styles,opts={}){
  const kml=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${e(opts.name||'Mapa')}</name>${useSt?Object.values(styles).join(''):''}${fol}</Document></kml>`;
  return{kml,files,folders:nf};
 }
-const CANON=['Ubicación:','Pisos:','Habitaciones:','Baños:','Garaje:','Área de lote:','Descripción','Renta:','Retorno de Inversión:','Estrato:','Piscina:','Administración:','Area construcción:','Closets:'];
+const CANON=['Teléfono:','Ubicación:','Pisos:','Habitaciones:','Baños:','Garaje:','Área de lote:','Descripción','Renta:','Retorno de Inversión:','Estrato:','Piscina:','Administración:','Area construcción:','Closets:'];
 const nk=k=>k.trim().toLowerCase().replace(/:$/,'').trim();
 const ALIAS={'no. de pisos':'Pisos:','area del lote':'Área de lote:','área lote':'Área de lote:','area lote':'Área de lote:'};
 const canon=k=>{const n=nk(k);return ALIAS[n]||CANON.find(c=>nk(c)===n)||k.trim()};
@@ -411,7 +426,7 @@ function render(reopenId){assignBarrios();fillFilter();grp.clearLayers();LY={};c
   l.on('click',x=>{if(mode){map.fire('click',x);return}L.DomEvent.stopPropagation(x);select(it.id)});
   if(g.t==='Point')l.bindTooltip(it.name||'(sin nombre)');grp.addLayer(l);LY[it.id]=l}
  if(sel&&LY[sel]){const l=LY[sel];if(get(sel).geom.t==='Point'){l.setZIndexOffset(2000);if(l._icon)l._icon.classList.add('selpin')}else{l.setStyle({weight:6});l.bringToFront()}}
- renderCasasMap(reopenId);renderTree();placeLabels()}
+ renderCasasMap(reopenId);renderTree();placeLabels();updateCallsBadge()}
 function fit(){const a=Object.values(LY);if(!a.length)return;const b=L.featureGroup(a).getBounds();if(b.isValid())map.fitBounds(b,{padding:[30,30]})}
 function select(id){selM=null;sel=id;const it=get(id);if(it){const c=folderCat(it);openKeys.add('f:'+c);hideKeys.delete('f:'+c);if(c==='barrios'&&it._barrio){openKeys.add('b:'+it._barrio);hideKeys.delete('b:'+it._barrio)}}edit(id);render();const l=LY[id];if(l)it.geom.t==='Point'?map.setView(l.getLatLng(),Math.max(map.getZoom(),16)):map.fitBounds(l.getBounds(),{maxZoom:17})}
 function closeEd(){sel=null;ESid=null;$('#panel').hidden=true;document.body.classList.remove('ed-open');setTimeout(()=>map.invalidateSize(),40);render()}
@@ -526,6 +541,7 @@ document.addEventListener('click',x=>{if(!x.target.closest('#qBox'))hideQSug()})
 
 /* ===== Editor ===== */
 const F=[
+ {k:'Teléfono:',l:'Teléfono',t:'tel'},
  {k:'Ubicación:',l:'Ubicación',t:'chips',o:['Medianera','Esquinera'],tx:1},
  {k:'Pisos:',l:'Pisos',t:'step',g:1},{k:'Habitaciones:',l:'Habitaciones',t:'step',g:1},{k:'Baños:',l:'Baños',t:'step',g:1},{k:'Garaje:',l:'Garaje',t:'step',g:1},
  {k:'Área de lote:',l:'Área de lote',t:'area'},
@@ -542,6 +558,7 @@ const setv=(it,k,v)=>{const a=it.attrs.find(a=>canon(a.k)===k);if(a){a.k=k;a.v=v
 const mark=(c,v)=>[...c.children].forEach(b=>b.classList.toggle('on',c.dataset.num?parseFloat(v)===+b.dataset.v:v===b.dataset.v));
 const ar=a=>`<div class="ar"><input placeholder="Campo" value="${e(a.k)}"><input placeholder="Valor" value="${e(a.v)}"><button class="x">✕</button></div>`;
 function fh(f,v){const k=e(f.k),lb=`<div class="lb">${f.l}</div>`;
+ if(f.t==='tel'){const dg=String(v||'').replace(/\D/g,'');const wa=dg.length===10?'57'+dg:dg;return`<div class="card">${lb}<input class="tx" type="tel" inputmode="tel" data-k="${k}" value="${e(v)}" placeholder="ej. 3101234567">${dg?`<div class="row" style="margin:4px 0 0"><a href="tel:${dg}" style="flex:1;text-align:center;padding:6px;border-radius:8px;background:#0f766e;color:#fff;text-decoration:none;font-size:12px;font-weight:600">📞 Llamar</a><a href="https://wa.me/${wa}" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:6px;border-radius:8px;background:#16a34a;color:#fff;text-decoration:none;font-size:12px;font-weight:600">💬 WhatsApp</a></div>`:''}</div>`}
  if(f.t==='step'){const n=parseFloat(String(v).replace(',','.'));return`<div class="card">${lb}<div class="st" data-k="${k}"><button class="mn">−</button><b>${v===''?'–':isNaN(n)?e(v):n}</b><button class="pl">+</button></div></div>`}
  if(f.t==='chips')return`<div class="card">${lb}<div class="ch" data-k="${k}" data-num="${f.num?1:''}">${f.o.map(o=>`<button class="c ${(f.num?parseFloat(v)===+o:v===o)?'on':''}" data-v="${o}">${o}</button>`).join('')}</div>${f.tx?`<input class="tx" data-k="${k}" value="${e(v)}" placeholder="Otro / escribir…">`:''}</div>`;
  return`<div class="card">${lb}<input class="tx" data-k="${k}" data-m="${f.t}" value="${e(v)}" inputmode="${f.t==='money'?'numeric':'decimal'}" placeholder="${f.t==='money'?'$0':f.t==='area'?'ej. 84 (m2)':'ej. 18.5'}"></div>`}
@@ -613,6 +630,210 @@ $('#fab').onclick=()=>{const m=modal('<h3>¿Qué quieres agregar?</h3><button cl
  const go=m2=>{m.remove();if(sel)closeEd();mode=m2;bar()};
  $('#a0').onclick=()=>{m.remove();if(sel)closeEd();gps(c=>newItem({t:'Point',c}))};
  $('#a1').onclick=()=>go({k:'pt'});$('#a2').onclick=()=>go({k:'draw',t:'LineString',pts:[]});$('#a3').onclick=()=>go({k:'draw',t:'Polygon',pts:[]})};
+
+/* ===== Captura rápida en moto, Por llamar y Finalizar recorrido ===== */
+const EMPRESA_WA='573208762117';
+const pendingCallItems=()=>S.items.filter(i=>!i.deleted&&i.geom&&i.geom.t==='Point'&&i.pendingCall);
+const todayItems=()=>S.items.filter(i=>!i.deleted&&i.geom&&i.geom.t==='Point'&&i.layer===bogDate());
+function updateCallsBadge(){
+ const el=$('#callsCnt');if(!el)return;
+ el.textContent=String(pendingCallItems().length);
+}
+function openQuickCapture(){
+ if(sel)closeEd();
+ loadAllMatrixCodes(false);
+ const ctr=map.getCenter();
+ let gpsPt=[+ctr.lng.toFixed(7),+ctr.lat.toFixed(7)],gpsReady=false;
+ const photos=[];let tipo='Casa',ubic='';
+ const freeCode=()=>(ALL_MATRIX_CODES_LOADED&&getFreeCodes(1)[0])||'';
+ const m=modal(`
+  <div class="row" style="justify-content:space-between;margin-bottom:8px">
+   <h3 style="margin:0">🏍️ Captura rápida</h3>
+   <span id="qcGps" class="qc-gps">📍 Buscando GPS…</span>
+  </div>
+  <div id="qcPh" class="ph" style="margin-bottom:8px"></div>
+  <div class="cam" style="margin-bottom:10px">
+   <button type="button" class="p" id="qcCam">📷 Foto del aviso</button>
+   <button type="button" id="qcGal">🖼 Galería</button>
+  </div>
+  <input type="file" id="qcF1" accept="image/*" capture="environment" hidden>
+  <input type="file" id="qcF2" accept="image/*" multiple hidden>
+  <input id="qcTel" class="qc-tel" type="tel" inputmode="tel" placeholder="📞 Teléfono (ej. 3101234567)">
+  <div class="ch" id="qcTipos" style="margin:6px 0">
+   ${['Casa','Casa lote','Lote','Apartamento','Local'].map((t,i)=>`<button type="button" class="c ${i===0?'on':''}" data-t="${t}">${t}</button>`).join('')}
+  </div>
+  <div class="ch" id="qcUbs" style="margin:4px 0 8px">
+   ${['Medianera','Esquinera'].map(u=>`<button type="button" class="c" data-u="${u}">${u}</button>`).join('')}
+  </div>
+  <input id="qcNota" type="text" placeholder="🗣️ Nota rápida / dictado por voz (opcional)">
+  <div class="row" style="margin-top:10px">
+   <button type="button" class="p" id="qcSave" style="flex:1;padding:13px;font-weight:700">✓ Guardar y seguir</button>
+   <button type="button" class="cl">Cancelar</button>
+  </div>
+ `);
+ const gpsEl=m.querySelector('#qcGps');
+ if(navigator.geolocation){
+  navigator.geolocation.getCurrentPosition(p=>{
+   gpsPt=[+p.coords.longitude.toFixed(7),+p.coords.latitude.toFixed(7)];gpsReady=true;
+   if(gpsEl){gpsEl.textContent='✓ GPS listo';gpsEl.classList.add('ok')}
+  },()=>{if(gpsEl)gpsEl.textContent='📍 Centro del mapa'},{enableHighAccuracy:true,timeout:12000,maximumAge:10000});
+ }else if(gpsEl){gpsEl.textContent='📍 Centro del mapa'}
+ const drawPh=()=>{
+  const box=m.querySelector('#qcPh');if(!box)return;
+  box.innerHTML=photos.map((p,i)=>`<div class="th"><img src="${e(p.data)}"><button type="button" class="px" data-i="${i}">✕</button></div>`).join('');
+  box.querySelectorAll('.px').forEach(b=>b.onclick=()=>{photos.splice(+b.dataset.i,1);drawPh()});
+ };
+ const addFiles=async fs=>{for(const f of fs)try{photos.push({data:await shrink(f)})}catch(_){}drawPh()};
+ m.querySelector('#qcCam').onclick=()=>m.querySelector('#qcF1').click();
+ m.querySelector('#qcGal').onclick=()=>m.querySelector('#qcF2').click();
+ m.querySelector('#qcF1').onchange=x=>{if(x.target.files.length)addFiles([...x.target.files]);x.target.value=''};
+ m.querySelector('#qcF2').onchange=x=>{if(x.target.files.length)addFiles([...x.target.files]);x.target.value=''};
+ m.querySelectorAll('#qcTipos .c').forEach(b=>b.onclick=()=>{
+  tipo=b.dataset.t;
+  m.querySelectorAll('#qcTipos .c').forEach(x=>x.classList.toggle('on',x===b));
+ });
+ m.querySelectorAll('#qcUbs .c').forEach(b=>b.onclick=()=>{
+  ubic=ubic===b.dataset.u?'':b.dataset.u;
+  m.querySelectorAll('#qcUbs .c').forEach(x=>x.classList.toggle('on',x.dataset.u===ubic));
+ });
+ m.querySelector('#qcSave').onclick=()=>{
+  const tel=m.querySelector('#qcTel').value.trim();
+  const nota=m.querySelector('#qcNota').value.trim();
+  const cod=freeCode();
+  const name=(cod?cod+'-✅ ':'')+(tipo||'Casa')+(tel?' · '+tel:'');
+  const attrs=F.filter(f=>!f.more).map(f=>({k:f.k,v:''}));
+  const it={id:uid(),name,attrs,notes:nota,photos,geom:{t:'Point',c:gpsPt},layer:bogDate(),folder:'',created:new Date().toISOString(),color:'#2563eb',styleUrl:'',inline:'',pendingCall:true};
+  if(tel)setv(it,'Teléfono:',tel);
+  if(tipo)setv(it,'Descripción',tipo);
+  if(ubic)setv(it,'Ubicación:',ubic);
+  S.items.push(it);save();$('#fl').value='all';render();
+  if(gpsReady)map.setView([gpsPt[1],gpsPt[0]],Math.max(map.getZoom(),17));
+  m.remove();
+  toast('✓ Casa guardada — listo para la siguiente');
+ };
+}
+$('#fabQ').onclick=openQuickCapture;
+
+function openCallsModal(){
+ let tab='pend';
+ const m=modal('<div id="callsWrap"></div>');
+ const draw=()=>{
+  const pList=pendingCallItems().sort((a,b)=>(b.created||'').localeCompare(a.created||''));
+  const tList=todayItems().sort((a,b)=>(b.created||'').localeCompare(a.created||''));
+  const list=tab==='pend'?pList:tList;
+  const wrap=m.querySelector('#callsWrap');
+  wrap.innerHTML=`
+   <div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <h3 style="margin:0">📞 Casas por llamar</h3>
+    <button type="button" class="cl">✕</button>
+   </div>
+   <div class="row" style="margin-bottom:10px">
+    <button type="button" id="cTabP" class="${tab==='pend'?'p':''}" style="flex:1">Pendientes (${pList.length})</button>
+    <button type="button" id="cTabT" class="${tab==='today'?'p':''}" style="flex:1">Hoy (${tList.length})</button>
+   </div>
+   <div style="max-height:55dvh;overflow:auto">
+    ${list.map(it=>{
+     const tel=av(it,'Teléfono:'),dg=tel.replace(/\D/g,''),wa=dg.length===10?'57'+dg:dg;
+     const ph=it.photos&&it.photos[0]?(it.photos[0].data||it.photos[0].url):'';
+     const lat=it.geom.c[1],lng=it.geom.c[0];
+     const waMsg=encodeURIComponent(`Hola, vi un aviso de venta${it._barrio?' en '+it._barrio:''} y quisiera información sobre el inmueble.`);
+     return `<div class="call-card">
+      <div class="call-top">
+       ${ph?`<img class="call-img" src="${e(ph)}" data-zoom="${e(ph)}">`:`<div class="call-img" style="display:flex;align-items:center;justify-content:center;font-size:26px">🏠</div>`}
+       <div class="call-info">
+        <b>${H(it.name||'(sin nombre)')}</b>
+        <small>${it._barrio?H(it._barrio)+' · ':''}${it.created?hhmm(it.created):''}</small>
+        <small>${tel?'📞 '+H(tel):'Sin teléfono'}${it.notes?' · 📝 '+H(it.notes):''}</small>
+        <small><a href="https://maps.google.com/?q=${lat},${lng}" target="_blank" rel="noopener" style="color:#0f766e">📍 Ver en Google Maps</a></small>
+       </div>
+      </div>
+      <div class="call-acts">
+       ${dg?`<a class="tel" href="tel:${dg}">📞 Llamar</a><a class="wa" href="https://wa.me/${wa}?text=${waMsg}" target="_blank" rel="noopener">💬 WhatsApp</a>`:''}
+       <button type="button" data-ed="${it.id}">✏️ Completar</button>
+       <button type="button" data-tg="${it.id}">${it.pendingCall?'✓ Ya llamado':'↩ Pendiente'}</button>
+      </div>
+     </div>`;
+    }).join('')||`<p class="m" style="text-align:center;padding:18px 0">${tab==='pend'?'No tienes casas pendientes por llamar.':'Aún no hay casas capturadas hoy.'}</p>`}
+   </div>
+   <div class="row" style="margin-top:10px">
+    <button type="button" class="p" id="cFin" style="flex:1">🏁 Finalizar recorrido (WhatsApp)</button>
+   </div>
+  `;
+  wrap.querySelector('.cl').onclick=()=>m.remove();
+  wrap.querySelector('#cTabP').onclick=()=>{tab='pend';draw()};
+  wrap.querySelector('#cTabT').onclick=()=>{tab='today';draw()};
+  wrap.querySelector('#cFin').onclick=()=>{m.remove();openFinishModal()};
+  wrap.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{m.remove();select(b.dataset.ed)});
+  wrap.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{
+   const it=get(b.dataset.tg);if(!it)return;
+   it.pendingCall=!it.pendingCall;save();render();draw();
+  });
+  wrap.querySelectorAll('[data-zoom]').forEach(im=>im.onclick=()=>{
+   const zm=modal(`<img src="${e(im.dataset.zoom)}" style="width:100%;border-radius:12px;display:block"><button class="cl" style="width:100%;margin-top:8px">Cerrar</button>`);
+   zm.querySelector('.cl').onclick=()=>zm.remove();
+  });
+ };
+ draw();
+}
+$('#btnCalls').onclick=openCallsModal;
+
+function openFinishModal(){
+ const items=todayItems().sort((a,b)=>(a.created||'').localeCompare(b.created||''));
+ if(!items.length){
+  toast('No hay casas registradas hoy para enviar');
+  return;
+ }
+ const picked=new Set(items.map(i=>i.id));
+ const m=modal('<div id="finWrap"></div>');
+ const buildMsg=()=>{
+  const selList=items.filter(i=>picked.has(i.id));
+  const lines=[`🗺️ *BARRIDO FINALIZADO - ${bogDate()}*`,`Casas registradas: ${selList.length}`,''];
+  selList.forEach((it,idx)=>{
+   const tel=av(it,'Teléfono:'),tipo=av(it,'Descripción'),lat=it.geom.c[1].toFixed(6),lng=it.geom.c[0].toFixed(6);
+   lines.push(`${idx+1}. *${it.name||('Casa '+(idx+1))}*${tipo&&!(it.name||'').includes(tipo)?' ('+tipo+')':''}`);
+   if(tel)lines.push(`   📞 Tel: ${tel}`);
+   if(it._barrio)lines.push(`   🏘️ Barrio: ${it._barrio}`);
+   lines.push(`   📍 https://maps.google.com/?q=${lat},${lng}`);
+   if(it.notes)lines.push(`   📝 ${it.notes}`);
+   lines.push('');
+  });
+  return lines.join('\n').trim();
+ };
+ const draw=()=>{
+  const msg=buildMsg();
+  const wrap=m.querySelector('#finWrap');
+  wrap.innerHTML=`
+   <div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <h3 style="margin:0">🏁 Finalizar recorrido</h3>
+    <button type="button" class="cl">✕</button>
+   </div>
+   <div style="max-height:130px;overflow:auto;margin-bottom:8px;border:1px solid var(--ln);border-radius:10px;padding:6px">
+    ${items.map(it=>`<label style="display:flex;align-items:center;gap:6px;font-size:13px;margin:3px 0"><input type="checkbox" data-fi="${it.id}" ${picked.has(it.id)?'checked':''}><span>${H(it.name||'(sin nombre)')}${av(it,'Teléfono:')?' · 📞 '+H(av(it,'Teléfono:')) :''}</span></label>`).join('')}
+   </div>
+   <div class="lb">Vista previa del mensaje</div>
+   <pre class="fin-prev" id="finPrev">${H(msg)}</pre>
+   <div class="row" style="margin-top:10px">
+    <button type="button" class="p" id="finWa" style="flex:1;background:#16a34a;border-color:#16a34a">💬 Enviar al WhatsApp de la empresa</button>
+    <button type="button" id="finCp">📋 Copiar</button>
+   </div>
+  `;
+  wrap.querySelector('.cl').onclick=()=>m.remove();
+  wrap.querySelectorAll('[data-fi]').forEach(ckEl=>ckEl.onchange=()=>{
+   if(ckEl.checked)picked.add(ckEl.dataset.fi);else picked.delete(ckEl.dataset.fi);
+   wrap.querySelector('#finPrev').textContent=buildMsg();
+  });
+  wrap.querySelector('#finWa').onclick=()=>{
+   const txt=buildMsg();
+   if(!picked.size)return toast('Selecciona al menos una casa');
+   window.open(`https://wa.me/${EMPRESA_WA}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
+  };
+  wrap.querySelector('#finCp').onclick=async()=>{
+   try{await navigator.clipboard.writeText(buildMsg());toast('✓ Mensaje copiado')}catch(_){toast('No se pudo copiar')}
+  };
+ };
+ draw();
+}
+$('#btnFinish').onclick=openFinishModal;
 
 /* ===== Importar ===== */
 const MT={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml'};
