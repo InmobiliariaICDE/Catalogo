@@ -3546,7 +3546,7 @@ function formatearPrecio(valor) {
 }
                     // ─────────────────────────────────────────────────
 
-                    document.getElementById('clearFilters').addEventListener('click', () => {
+                    if (false) document.getElementById('clearFilters').addEventListener('click', () => {
 
                         // 1) Limpiar el objeto global filtros
                         filtros["Tipo de inmueble"] = [];
@@ -3643,11 +3643,13 @@ function formatearPrecio(valor) {
                     }
 
                     function inicializarModalAgendarVisita() {
+                        if (window._agendarModalInited) return;
                         const overlay = document.getElementById("modalAgendarVisitaOverlay");
                         const closeBtn = document.getElementById("closeModalAgendarVisita");
                         const btnConfirmar = document.getElementById("btnConfirmarAgendamientoWA");
                         
                         if (!overlay) return;
+                        window._agendarModalInited = true;
 
                         // Cierre al dar clic en botón X o backdrop
                         closeBtn?.addEventListener("click", cerrarModalAgendarVisita);
@@ -4024,6 +4026,7 @@ function formatearPrecio(valor) {
                     }
 
                     function abrirModalAgendarVisita(inmueble) {
+                        if (!window._agendarModalInited) inicializarModalAgendarVisita();
                         if (!inmueble) {
                             const codigo = document.getElementById("modalCodigo")?.textContent?.trim();
                             if (codigo && typeof datos !== 'undefined') {
