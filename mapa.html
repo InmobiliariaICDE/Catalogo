@@ -2829,6 +2829,20 @@ function cargarInfoBarrioJSONP(barrioName) {
                 return false;
             });
         }
+        function getPropsForBarrio(bName, geom) {
+            const normB = s => normalizarBusqueda(s).replace(/^barrio\s+/, '');
+            const nb = normB(bName);
+            return catalogProps.filter(p => {
+                const pb = normB(p['Barrio'] || '');
+                if (nb && pb && (pb === nb || pb.includes(nb) || nb.includes(pb))) return true;
+                if (geom) {
+                    const lat = parseFloat(String(p['Latitud'] || '').replace(',', '.'));
+                    const lng = parseFloat(String(p['Longitud'] || '').replace(',', '.'));
+                    if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && ptInComunaGeom(lat, lng, geom)) return true;
+                }
+                return false;
+            });
+        }
         function getPropsForSector(secId) {
             const s = SECTORES_DEF.find(x => x.id === secId);
             if (!s) return [];
@@ -3047,8 +3061,11 @@ function cargarInfoBarrioJSONP(barrioName) {
                         if (ptInComunaGeom(c.lat, c.lng, comunaFeat.geometry)) {
                             barriosInComunaGrp.addLayer(l);
                             const bName = ((l.feature && l.feature.properties && l.feature.properties.name) || '').trim();
-                            if (bName && !l.getTooltip()) {
-                                l.bindTooltip(bName, { sticky: true });
+                            if (bName) {
+                                if (!l.getTooltip()) l.bindTooltip(bName, { sticky: true });
+                                const bCnt = getPropsForBarrio(bName, l.feature && l.feature.geometry).length;
+                                L.marker(c, { interactive: false, icon: L.divIcon({ className: '', html: `<div class="sector-lbl" style="font-size:11px;padding:3px 7px;transform:translate(-50%,-50%)">${bName.toUpperCase()}<small style="font-size:10px">${bCnt} en venta</small></div>`, iconSize: [0, 0] }) }).addTo(barriosInComunaGrp);
+                                /* barrio label added */
                             }
                         }
                     });
