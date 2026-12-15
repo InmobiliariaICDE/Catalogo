@@ -230,7 +230,7 @@ h3{font-weight:500}
   html,body{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
   html::-webkit-scrollbar,body::-webkit-scrollbar{width:3px}
   #container-principal{flex-direction:column;height:auto;min-height:calc(100vh - 65px);overflow:visible}
-  #map{width:100%;height:42vh !important;min-height:260px !important;flex:none;background:#e8e0d8}
+  #map{width:100%;height:48vh !important;min-height:280px !important;flex:none;background:#e8e0d8}
   #panel-lateral{width:100%;max-width:100%;min-width:0;height:auto;overflow-y:visible;border-left:none;border-top:1px solid rgba(190,137,57,.2)}
   #panel-contenido{padding:8px 6px}
   .grid-inmuebles{grid-template-columns:repeat(2,1fr);gap:8px}
@@ -531,8 +531,8 @@ function ocultarPanel() {
     refreshBarrioStyles();
     if (selectedLabelMarker) { map.removeLayer(selectedLabelMarker); selectedLabelMarker = null; }
     if (barrioPopup) { map.closePopup(barrioPopup); barrioPopup = null; }
-    if (initialCenter) map.setView([initialCenter.lat, initialCenter.lng], initialZoom);
-    if (typeof renderSectoresMap === 'function') renderSectoresMap();
+    if (typeof renderSectoresMap === 'function' && comunasFeatures.length) renderSectoresMap();
+    else if (initialCenter) map.setView([initialCenter.lat, initialCenter.lng], initialZoom);
     mostrarInstrucciones();
     const btn = document.getElementById('panel-close-btn');
     if (btn) btn.style.display = 'none';
@@ -1875,6 +1875,7 @@ function cargarInfoBarrioJSONP(barrioName) {
 
             if (!curSectorId && !curComunaNum) {
                 // Nivel 1: 4 Sectores (sin líneas internas de comunas)
+                const allBounds = L.latLngBounds();
                 SECTORES_DEF.forEach(sec => {
                     const secFeats = comunasFeatures.filter(f => sec.comunas.includes(getComunaNum(f)));
                     if (!secFeats.length) return;
@@ -1897,6 +1898,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                     lyr.addTo(sectorLayerGrp);
 
                     const bounds = lyr.getBounds();
+                    allBounds.extend(bounds);
                     const cnt = getPropsForSector(sec.id).length;
                     L.marker(bounds.getCenter(), {
                         interactive: false,
@@ -1907,6 +1909,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                         })
                     }).addTo(sectorLayerGrp);
                 });
+                if (allBounds.isValid()) map.fitBounds(allBounds, { padding: [14, 14] });
                 return;
             }
 
