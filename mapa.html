@@ -3004,24 +3004,24 @@ function cargarInfoBarrioJSONP(barrioName) {
             comunasFeatures.forEach(f => {
                 const num = getComunaNum(f);
                 if (!sec.comunas.includes(num)) return;
-                const col = COMUNA_COLORS[(num - 1) % COMUNA_COLORS.length];
+                const col = sec.color;
                 const isSel = curComunaNum === num;
                 const dim = curComunaNum && !isSel;
                 const lyr = L.geoJSON(f, {
                     interactive: !isSel,
                     style: {
                         color: col,
-                        weight: isSel ? 3 : 2,
-                        dashArray: isSel ? '' : '5 4',
+                        weight: isSel ? 3 : 2.5,
+                        dashArray: '',
                         fillColor: col,
-                        fillOpacity: isSel ? 0.08 : dim ? 0.06 : 0.25
+                        fillOpacity: isSel ? 0.08 : dim ? 0.06 : 0.30
                     }
                 });
                 if (!isSel) {
                     lyr.eachLayer(l => {
                         l.on('click', () => selectComuna(num));
-                        l.on('mouseover', () => l.setStyle({ fillOpacity: 0.45, weight: 3 }));
-                        l.on('mouseout', () => l.setStyle({ fillOpacity: dim ? 0.06 : 0.25, weight: 2 }));
+                        l.on('mouseover', () => l.setStyle({ fillOpacity: 0.48, weight: 3.5 }));
+                        l.on('mouseout', () => l.setStyle({ fillOpacity: dim ? 0.06 : 0.30, weight: 2.5 }));
                     });
                 }
                 lyr.addTo(sectorLayerGrp);
@@ -3089,7 +3089,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                     <button type="button" onclick="ocultarPanel()" style="background:none;border:0;color:#d4a84b;font-size:13px;cursor:pointer;padding:0;margin-bottom:8px;">← Volver a Sectores</button>
                     <div style="display:flex; flex-wrap:wrap; gap:6px;">
                         ${sec.comunas.map(num => {
-                            const col = COMUNA_COLORS[(num - 1) % COMUNA_COLORS.length];
+                            const col = sec.color;
                             const cnt = getPropsForComuna(num).length;
                             return `<button type="button" onclick="selectComuna(${num})" style="display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:14px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#eee;font:600 12px Outfit,sans-serif;cursor:pointer;">
                                 <span style="width:8px;height:8px;border-radius:50%;background:${col};display:inline-block;"></span>
