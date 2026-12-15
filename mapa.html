@@ -1519,7 +1519,7 @@ function handleBarrios(data) {
         onEachFeature(feature, layer) {
             layer.on('click', () => seleccionarBarrio(feature, layer));
             layer.on('mouseover', function() {
-                if (selectedFeature !== feature) this.setStyle({ fillOpacity: 0.65, weight: 3.5 });
+                if (selectedFeature !== feature) this.setStyle({ fillOpacity: 0.55, weight: 2.5 });
             });
             layer.on('mouseout', function() {
                 if (selectedFeature !== feature) geojsonLayer.resetStyle(this);
@@ -1534,10 +1534,8 @@ function estiloBarrio(feature) {
     const props = feature.properties || {};
     const sel = selectedFeature && (selectedFeature.properties || {}).name === props.name;
     if (sel) return { fillColor: '#c88b30', fillOpacity: 0.75, color: '#be8939', weight: 2.5 };
-    const pal = ['#2563eb','#e11d48','#d97706','#7c3aed','#16a34a','#0891b2','#db2777','#ea580c','#4f46e5','#65a30d'];
-    let h = 0; const nm = String(props.name || ''); for (let i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) >>> 0;
-    const fc = { 1: '#e74c3c', 2: '#f1c40f', 3: '#2ecc71' }[Number(props.estrato)] || pal[h % pal.length];
-    return { fillColor: fc, fillOpacity: 0.45, color: fc, weight: 2.5 };
+    const fc = '#2563eb';
+    return { fillColor: fc, fillOpacity: 0.36, color: fc, weight: 2.5 };
 }
 
 function refreshBarrioStyles() {
@@ -2844,36 +2842,6 @@ function cargarInfoBarrioJSONP(barrioName) {
             });
             return out;
         }
-        function calcGeneralStats(rawProps) {
-            const prices = [], habs = [], bans = [], areas = [], estratos = [];
-            rawProps.forEach(p => {
-                const pr = parseInt(String(p['Precio'] || '').replace(/[^\d]/g, ''), 10) || 0;
-                if (pr > 0) prices.push(pr);
-                const h = parseFloat(String(p['Habitaciones'] || '').replace(',', '.'));
-                if (!isNaN(h) && h > 0) habs.push(h);
-                const b = parseFloat(String(p['Baños'] || '').replace(',', '.'));
-                if (!isNaN(b) && b > 0) bans.push(b);
-                const aRaw = p['Área lote'] || p['Área Construida'] || '';
-                const a = parseFloat(String(aRaw).replace(/[^\d.,]/g, '').replace(',', '.'));
-                if (!isNaN(a) && a > 0) areas.push(a);
-                const e = parseInt(String(p['Estrato'] || '').replace(/\D/g, ''), 10);
-                if (!isNaN(e) && e > 0) estratos.push(e);
-            });
-            const avg = arr => arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : null;
-            const mode = arr => {
-                if (!arr.length) return null;
-                const c = {}; arr.forEach(x => { c[x] = (c[x] || 0) + 1; });
-                return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0];
-            };
-            return {
-                precioMasBajo: prices.length ? Math.min(...prices) : null,
-                precioPromedio: avg(prices),
-                habitacionesPromedio: avg(habs),
-                banosPromedio: avg(bans),
-                areaPromedio: avg(areas),
-                estrato: mode(estratos)
-            };
-        }
         function mapCatalogItem(p) {
             const pr = parseInt(String(p['Precio'] || '').replace(/[^\d]/g, ''), 10) || 0;
             return {
@@ -2934,10 +2902,10 @@ function cargarInfoBarrioJSONP(barrioName) {
             const panelElem = document.getElementById('panel-contenido');
             if (!panelElem) return;
             if (!catalogProps.length) return;
-            const items = catalogProps.map(mapCatalogItem); window._nextGen = calcGeneralStats(catalogProps); selectedCenter = null;
+            const items = catalogProps.map(mapCatalogItem);
             handleInfoBarrio({
                 barrioName: 'Neiva · Inventario por Sectores',
-                general: window._nextGen || {},
+                general: {},
                 amenidades: [],
                 resumenInmuebles: { totalInmuebles: items.length },
                 inmuebles: items
@@ -3099,16 +3067,16 @@ function cargarInfoBarrioJSONP(barrioName) {
             const feats = comunasFeatures.filter(f => sec.comunas.includes(getComunaNum(f)));
             if (feats.length) {
                 const b = L.geoJSON({ type: 'FeatureCollection', features: feats }).getBounds();
-                if (b.isValid()) { map.fitBounds(b, { padding: [24, 24] }); selectedCenter = b.getCenter(); }
+                if (b.isValid()) map.fitBounds(b, { padding: [24, 24] });
             }
             if (resetDiv) resetDiv.style.display = '';
             const closeBtn = document.getElementById('panel-close-btn');
             if (closeBtn) closeBtn.style.display = '';
 
-            const _rs = getPropsForSector(secId); const items = _rs.map(mapCatalogItem); window._nextGen = calcGeneralStats(_rs);
+            const items = getPropsForSector(secId).map(mapCatalogItem);
             handleInfoBarrio({
                 barrioName: sec.name,
-                general: window._nextGen || {},
+                general: {},
                 amenidades: [],
                 resumenInmuebles: { totalInmuebles: items.length },
                 inmuebles: items
@@ -3142,16 +3110,16 @@ function cargarInfoBarrioJSONP(barrioName) {
             const feat = comunasFeatures.find(f => getComunaNum(f) === num);
             if (feat) {
                 const b = L.geoJSON(feat).getBounds();
-                if (b.isValid()) { map.fitBounds(b, { padding: [24, 24] }); selectedCenter = b.getCenter(); }
+                if (b.isValid()) map.fitBounds(b, { padding: [24, 24] });
             }
             if (resetDiv) resetDiv.style.display = '';
             const closeBtn = document.getElementById('panel-close-btn');
             if (closeBtn) closeBtn.style.display = '';
 
-            const _rc = getPropsForComuna(num); const items = _rc.map(mapCatalogItem); window._nextGen = calcGeneralStats(_rc);
+            const items = getPropsForComuna(num).map(mapCatalogItem);
             handleInfoBarrio({
                 barrioName: 'Comuna ' + num,
-                general: window._nextGen || {},
+                general: {},
                 amenidades: [],
                 resumenInmuebles: { totalInmuebles: items.length },
                 inmuebles: items
