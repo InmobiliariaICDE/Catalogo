@@ -1103,14 +1103,17 @@ function cargarInfoBarrioJSONP(barrioName) {
                     // ======== VERSIÓN MÓVIL ========
                     htmlPanel += `<div class="tabs-container" style="display:flex; flex-direction:column; height:100%;">`;
 
-                    // Header de pestañas: Inmuebles + Información adicional
-                    htmlPanel += `<div class="tabs-header" style="
-                                            display:flex; overflow-x:auto; border-bottom:1px solid #444;
-                                            position:sticky; top:0; background-color:#212121; z-index:10;
-                                        ">`;
-                    htmlPanel += `<button class="tab-btn active" data-tab="inmuebles">Inmuebles</button>`;
-                    htmlPanel += `<button class="tab-btn" data-tab="info">Información adicional</button>`;
-                    htmlPanel += `</div>`; // cierre tabs-header
+                    // Header de pestañas: solo mostrar si hay información adicional (amenidades o promedios)
+                    const hasExtraInfo = amenidades.length > 0 || Object.values(general || {}).some(v => v != null && String(v).trim() !== '');
+                    if (hasExtraInfo) {
+                        htmlPanel += `<div class="tabs-header" style="
+                                                display:flex; overflow-x:auto; border-bottom:1px solid #444;
+                                                position:sticky; top:0; background-color:#212121; z-index:10;
+                                            ">`;
+                        htmlPanel += `<button class="tab-btn active" data-tab="inmuebles">Inmuebles</button>`;
+                        htmlPanel += `<button class="tab-btn" data-tab="info">Información adicional</button>`;
+                        htmlPanel += `</div>`; // cierre tabs-header
+                    }
 
                     // Contenido de pestañas
                     htmlPanel += `<div class="tabs-content" style="padding:8px 0;">`;
