@@ -1907,7 +1907,37 @@ function cargarInfoBarrioJSONP(barrioName) {
             const sec = SECTORES_DEF.find(x => x.id === curSectorId);
             if (!sec) return;
 
-            // Nivel 2 & 3: Comunas del sector seleccionado (sin pines de propiedades)
+            // Nivel 2 & 3: Comunas del sector seleccionado + otros sectores clicables en segundo plano
+            SECTORES_DEF.forEach(otherSec => {
+                if (otherSec.id === curSectorId) return;
+                const oFeats = comunasFeatures.filter(f => otherSec.comunas.includes(getComunaNum(f)));
+                if (!oFeats.length) return;
+                let oGeo = null, hasU = false;
+                if (typeof turf !== 'undefined') {
+                    try {
+                        oGeo = oFeats.reduce((acc, f) => acc ? turf.union(acc, f) : f, null);
+                        if (oGeo) hasU = true;
+                    } catch (_) { oGeo = null; }
+                }
+                const oLyr = L.geoJSON(oGeo || { type: 'FeatureCollection', features: oFeats }, {
+                    style: { color: otherSec.color, weight: hasU ? 1.5 : 0, stroke: hasU, dashArray: '4 4', fillColor: otherSec.color, fillOpacity: 0.10 }
+                });
+                oLyr.eachLayer(l => {
+                    l.on('click', () => selectSector(otherSec.id));
+                    l.on('mouseover', () => oLyr.setStyle({ fillOpacity: 0.28, weight: hasU ? 2.5 : 0 }));
+                    l.on('mouseout', () => oLyr.setStyle({ fillOpacity: 0.10, weight: hasU ? 1.5 : 0 }));
+                });
+                oLyr.addTo(sectorLayerGrp);
+                L.marker(oLyr.getBounds().getCenter(), {
+                    interactive: false,
+                    icon: L.divIcon({
+                        className: '',
+                        html: `<div class="sector-lbl" style="opacity:0.78;transform:translate(-50%,-50%)">${otherSec.short}<small>${getPropsForSector(otherSec.id).length} en venta</small></div>`,
+                        iconSize: [0, 0]
+                    })
+                }).addTo(sectorLayerGrp);
+            });
+
             comunasFeatures.forEach(f => {
                 const num = getComunaNum(f);
                 if (!sec.comunas.includes(num)) return;
