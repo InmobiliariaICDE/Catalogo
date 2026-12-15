@@ -1845,21 +1845,27 @@ function cargarInfoBarrioJSONP(barrioName) {
         }
 
         function renderSectoresPanelHome() {
-            const box = document.getElementById('sectores-list-home');
-            if (!box || !comunasFeatures.length) return;
-            box.innerHTML = SECTORES_DEF.map(s => {
-                const cnt = getPropsForSector(s.id).length;
-                return `<button type="button" class="sector-card-btn" onclick="selectSector('${s.id}')">
-                    <div>
-                        <div style="font-size:14px; font-weight:700; display:flex; align-items:center; gap:8px;">
-                            <span style="width:10px; height:10px; border-radius:50%; background:${s.color}; display:inline-block;"></span>
-                            ${s.name}
-                        </div>
-                        <div style="font-size:12px; color:#999; margin-top:2px;">${s.desc}</div>
-                    </div>
-                    <span style="font-size:12px; font-weight:600; color:#d4a84b; white-space:nowrap;">${cnt} casas →</span>
+            const panelElem = document.getElementById('panel-contenido');
+            if (!panelElem) return;
+            if (!catalogProps.length) return;
+            const items = catalogProps.map(mapCatalogItem);
+            handleInfoBarrio({
+                barrioName: 'Neiva · Inventario por Sectores',
+                general: {},
+                amenidades: [],
+                resumenInmuebles: { totalInmuebles: items.length },
+                inmuebles: items
+            });
+            const nav = document.createElement('div');
+            nav.style.cssText = 'padding:4px 0 8px; display:flex; flex-wrap:wrap; gap:6px; justify-content:center;';
+            nav.innerHTML = SECTORES_DEF.map(s => {
+                const cnt = comunasFeatures.length ? getPropsForSector(s.id).length : '';
+                return `<button type="button" onclick="selectSector('${s.id}')" style="display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:14px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#eee;font:600 12px Outfit,sans-serif;cursor:pointer;">
+                    <span style="width:8px;height:8px;border-radius:50%;background:${s.color};display:inline-block;"></span>
+                    ${s.short}${cnt !== '' ? ` (${cnt})` : ''}
                 </button>`;
             }).join('');
+            panelElem.prepend(nav);
         }
 
         function renderSectoresMap() {
@@ -2010,28 +2016,31 @@ function cargarInfoBarrioJSONP(barrioName) {
             const closeBtn = document.getElementById('panel-close-btn');
             if (closeBtn) closeBtn.style.display = '';
 
+            const items = getPropsForSector(secId).map(mapCatalogItem);
+            handleInfoBarrio({
+                barrioName: sec.name,
+                general: {},
+                amenidades: [],
+                resumenInmuebles: { totalInmuebles: items.length },
+                inmuebles: items
+            });
             const panelElem = document.getElementById('panel-contenido');
             if (panelElem) {
-                panelElem.innerHTML = `
-                    <div style="padding:16px 8px; color:#ccc; font-family:Outfit,sans-serif;">
-                        <button type="button" onclick="ocultarPanel()" style="background:none;border:0;color:#d4a84b;font-size:13px;cursor:pointer;padding:0;margin-bottom:8px;">← Volver a Sectores</button>
-                        <h2 style="margin:0 0 6px; font-size:20px; letter-spacing:4px; text-transform:uppercase; color:#fff;">${sec.name}</h2>
-                        <div class="modal-comparar-linea"></div>
-                        <p style="font-size:13px; color:#aaa; margin:10px 0 14px;">Selecciona una comuna para ver las propiedades en venta:</p>
-                        <div style="display:flex; flex-direction:column; gap:10px;">
-                            ${sec.comunas.map(num => {
-                                const col = COMUNA_COLORS[(num - 1) % COMUNA_COLORS.length];
-                                const cnt = getPropsForComuna(num).length;
-                                return `<button type="button" class="sector-card-btn" onclick="selectComuna(${num})">
-                                    <div style="display:flex; align-items:center; gap:10px;">
-                                        <span style="width:12px; height:12px; border-radius:50%; background:${col}; display:inline-block;"></span>
-                                        <span style="font-size:15px; font-weight:700;">Comuna ${num}</span>
-                                    </div>
-                                    <span style="font-size:13px; font-weight:600; color:#4ade80;">${cnt} en venta →</span>
-                                </button>`;
-                            }).join('')}
-                        </div>
+                const nav = document.createElement('div');
+                nav.style.cssText = 'padding:4px 0 8px;';
+                nav.innerHTML = `
+                    <button type="button" onclick="ocultarPanel()" style="background:none;border:0;color:#d4a84b;font-size:13px;cursor:pointer;padding:0;margin-bottom:8px;">← Volver a Sectores</button>
+                    <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                        ${sec.comunas.map(num => {
+                            const col = COMUNA_COLORS[(num - 1) % COMUNA_COLORS.length];
+                            const cnt = getPropsForComuna(num).length;
+                            return `<button type="button" onclick="selectComuna(${num})" style="display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:14px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#eee;font:600 12px Outfit,sans-serif;cursor:pointer;">
+                                <span style="width:8px;height:8px;border-radius:50%;background:${col};display:inline-block;"></span>
+                                Comuna ${num} (${cnt})
+                            </button>`;
+                        }).join('')}
                     </div>`;
+                panelElem.prepend(nav);
             }
         }
 
