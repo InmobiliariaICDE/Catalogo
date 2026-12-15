@@ -469,6 +469,7 @@ function handleBarrios(data) {
         }
     });
     createLayerControls();
+    if (curComunaNum && typeof renderSectoresMap === 'function') renderSectoresMap();
 }
 
 function estiloBarrio(feature) {
@@ -1741,6 +1742,7 @@ function cargarInfoBarrioJSONP(barrioName) {
         let comunasFeatures = [];
         let catalogProps = [];
         let sectorLayerGrp = null;
+        let barriosInComunaGrp = null;
         let curSectorId = null;
         let curComunaNum = null;
 
@@ -1816,6 +1818,7 @@ function cargarInfoBarrioJSONP(barrioName) {
 
         async function initSectoresComunas() {
             if (!sectorLayerGrp) sectorLayerGrp = L.layerGroup().addTo(map);
+            if (!barriosInComunaGrp) barriosInComunaGrp = L.layerGroup().addTo(map);
             try {
                 const [gjRes, catData] = await Promise.all([
                     fetch('https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/comunas_neiva_1/FeatureServer/0/query?where=1%3D1&outFields=comuna&f=geojson').then(r => r.json()),
@@ -1861,6 +1864,7 @@ function cargarInfoBarrioJSONP(barrioName) {
         function renderSectoresMap() {
             if (!sectorLayerGrp || !comunasFeatures.length) return;
             sectorLayerGrp.clearLayers();
+            if (barriosInComunaGrp) barriosInComunaGrp.clearLayers();
 
             if (!curSectorId && !curComunaNum) {
                 // Nivel 1: 4 Sectores (sin líneas internas de comunas)
@@ -1910,30 +1914,52 @@ function cargarInfoBarrioJSONP(barrioName) {
                 const isSel = curComunaNum === num;
                 const dim = curComunaNum && !isSel;
                 const lyr = L.geoJSON(f, {
+                    interactive: !isSel,
                     style: {
                         color: col,
                         weight: isSel ? 3 : 2,
                         dashArray: isSel ? '' : '5 4',
                         fillColor: col,
-                        fillOpacity: isSel ? 0.35 : dim ? 0.08 : 0.25
+                        fillOpacity: isSel ? 0.08 : dim ? 0.06 : 0.25
                     }
                 });
-                lyr.eachLayer(l => {
-                    l.on('click', () => selectComuna(num));
-                    l.on('mouseover', () => { if (!isSel) l.setStyle({ fillOpacity: 0.45, weight: 3 }); });
-                    l.on('mouseout', () => { if (!isSel) l.setStyle({ fillOpacity: dim ? 0.08 : 0.25, weight: 2 }); });
-                });
+                if (!isSel) {
+                    lyr.eachLayer(l => {
+                        l.on('click', () => selectComuna(num));
+                        l.on('mouseover', () => l.setStyle({ fillOpacity: 0.45, weight: 3 }));
+                        l.on('mouseout', () => l.setStyle({ fillOpacity: dim ? 0.06 : 0.25, weight: 2 }));
+                    });
+                }
                 lyr.addTo(sectorLayerGrp);
-                const cnt = getPropsForComuna(num).length;
-                L.marker(lyr.getBounds().getCenter(), {
-                    interactive: false,
-                    icon: L.divIcon({
-                        className: '',
-                        html: `<div class="sector-lbl" style="transform:translate(-50%,-50%)">COMUNA ${num}<small>${cnt} en venta</small></div>`,
-                        iconSize: [0, 0]
-                    })
-                }).addTo(sectorLayerGrp);
+                if (!isSel) {
+                    const cnt = getPropsForComuna(num).length;
+                    L.marker(lyr.getBounds().getCenter(), {
+                        interactive: false,
+                        icon: L.divIcon({
+                            className: '',
+                            html: `<div class="sector-lbl" style="transform:translate(-50%,-50%)">COMUNA ${num}<small>${cnt} en venta</small></div>`,
+                            iconSize: [0, 0]
+                        })
+                    }).addTo(sectorLayerGrp);
+                }
             });
+
+            // En Nivel 3 (Comuna seleccionada): mostrar polígonos de los barrios dentro de esa comuna
+            if (curComunaNum && geojsonLayer && barriosInComunaGrp) {
+                const comunaFeat = comunasFeatures.find(f => getComunaNum(f) === curComunaNum);
+                if (comunaFeat) {
+                    geojsonLayer.eachLayer(l => {
+                        const c = l.getBounds().getCenter();
+                        if (ptInComunaGeom(c.lat, c.lng, comunaFeat.geometry)) {
+                            barriosInComunaGrp.addLayer(l);
+                            const bName = ((l.feature && l.feature.properties && l.feature.properties.name) || '').trim();
+                            if (bName && !l.getTooltip()) {
+                                l.bindTooltip(bName, { sticky: true });
+                            }
+                        }
+                    });
+                }
+            }
         }
 
         function selectSector(secId) {
