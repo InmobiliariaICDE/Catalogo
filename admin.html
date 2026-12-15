@@ -12404,7 +12404,7 @@ function abrirTarjetaCitaModal(citaId) {
       ${cita.estado === 'solicito_visita' ? (() => {
         const esDirectaICDE = esPropiedadDirectaICDE(prop, propInmob);
         const yaSolicitada = citaSolicitudEnviada(cita);
-        const acuseEnviado = (() => { try { const m = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}'); return !!m[String(cita.id || '').trim()]; } catch(e) { return false; } })();
+        const acuseEnviado = citaRecibidoEnviado(cita);
         const tieneCelularCx = String(cita.celular || '').replace(/\D/g, '').length >= 7;
         const enPaso2 = yaSolicitada && !acuseEnviado && tieneCelularCx;
         const btnConfStyleOn = 'opacity:1; cursor:pointer; filter:none;';
@@ -12487,8 +12487,7 @@ function abrirTarjetaCitaModal(citaId) {
   // Si está en Paso 2 (ya se solicitó al aliado/propietario y falta enviar el recibido al cliente), mostrar aviso destacado al abrir
   if (cita.estado === 'solicito_visita') {
     const yaSolic = citaSolicitudEnviada(cita);
-    let acuseEnv = false;
-    try { const m = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}'); acuseEnv = !!m[citaId]; } catch (e) {}
+    const acuseEnv = citaRecibidoEnviado(cita);
     const tieneCel = String(cita.celular || '').replace(/\D/g, '').length >= 7;
     if (yaSolic && !acuseEnv && tieneCel && typeof mostrarOverlayRecibidoTarjetaCita === 'function') {
       const esDir = esPropiedadDirectaICDE(prop, propInmob);
@@ -12511,11 +12510,38 @@ function abrirTarjetaCitaModal(citaId) {
 // ═══════════════════════════════════════════════════════
 function citaSolicitudEnviada(cita) {
   if (!cita) return false;
-  if (cita.solicitudAliadoEnviada) return true;
+  if (cita.solicitudAliadoEnviada || cita.solicitudaliadoenviada) return true;
+  const id = String(cita.id || '').trim();
   try {
     const map = JSON.parse(localStorage.getItem('icde_solicitudes_aliado') || '{}');
-    return !!map[String(cita.id || '').trim()];
-  } catch(e) { return false; }
+    if (id && map[id]) return true;
+  } catch(e) {}
+  if (id && typeof leads !== 'undefined' && Array.isArray(leads)) {
+    for (const l of leads) {
+      if ((l.visitas || []).some(v => v && String(v.id || '').trim() === id && (v.solicitudAliadoEnviada || v.solicitudaliadoenviada))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function citaRecibidoEnviado(cita) {
+  if (!cita) return false;
+  if (cita.recibidoClienteEnviado || cita.recibidoclienteenviado) return true;
+  const id = String(cita.id || '').trim();
+  try {
+    const map = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}');
+    if (id && map[id]) return true;
+  } catch(e) {}
+  if (id && typeof leads !== 'undefined' && Array.isArray(leads)) {
+    for (const l of leads) {
+      if ((l.visitas || []).some(v => v && String(v.id || '').trim() === id && (v.recibidoClienteEnviado || v.recibidoclienteenviado))) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function marcarSolicitudEnviada(cita) {
@@ -12528,12 +12554,56 @@ function marcarSolicitudEnviada(cita) {
     map[id] = ts;
     localStorage.setItem('icde_solicitudes_aliado', JSON.stringify(map));
   } catch(e) {}
+  let leadSyncTarget = null;
   if (typeof leads !== 'undefined' && Array.isArray(leads)) {
-    leads.forEach(l => (l.visitas || []).forEach(v => {
-      if (v && String(v.id).trim() === id) v.solicitudAliadoEnviada = ts;
-    }));
+    leads.forEach(l => {
+      (l.visitas || []).forEach(v => {
+        if (v && String(v.id).trim() === id) {
+          v.solicitudAliadoEnviada = ts;
+          leadSyncTarget = l;
+        }
+      });
+    });
   }
   try { localStorage.setItem('icde_citas', JSON.stringify(citas)); } catch(e) {}
+  if (leadSyncTarget) {
+    if (typeof saveLeads === 'function') saveLeads();
+    if (typeof syncSheets === 'function') syncSheets(leadSyncTarget);
+  }
+}
+
+function marcarRecibidoClienteEnviado(citasGrupo) {
+  const arr = (Array.isArray(citasGrupo) ? citasGrupo : [citasGrupo]).filter(Boolean);
+  if (!arr.length) return;
+  const ts = Date.now();
+  let acusesMap = {};
+  try { acusesMap = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}'); } catch (e) { acusesMap = {}; }
+
+  const leadsToSync = new Set();
+  arr.forEach(c => {
+    const cid = String(c.id || '').trim();
+    if (!cid) return;
+    c.recibidoClienteEnviado = ts;
+    acusesMap[cid] = ts;
+    if (typeof leads !== 'undefined' && Array.isArray(leads)) {
+      leads.forEach(l => {
+        (l.visitas || []).forEach(v => {
+          if (v && String(v.id || '').trim() === cid) {
+            v.recibidoClienteEnviado = ts;
+            leadsToSync.add(l);
+          }
+        });
+      });
+    }
+    if (typeof syncCita === 'function') syncCita(c);
+  });
+
+  try { localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap)); } catch (e) {}
+  try { localStorage.setItem('icde_citas', JSON.stringify(citas)); } catch (e) {}
+  if (leadsToSync.size > 0) {
+    if (typeof saveLeads === 'function') saveLeads();
+    if (typeof syncSheets === 'function') leadsToSync.forEach(l => syncSheets(l));
+  }
 }
 
 // ═══════════════════════════════════════════════════════
@@ -13150,11 +13220,7 @@ function solicitarConfirmacionAliado(citaId) {
   window.open(waUrl, '_blank');
 
   const numCxLimpio = String(cita.celular || '').replace(/\D/g, '');
-  let acuseYaEnviado = false;
-  try {
-    const m = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}');
-    acuseYaEnviado = !!m[citaId];
-  } catch (e) {}
+  const acuseYaEnviado = citaRecibidoEnviado(cita);
   const pasaAPaso2 = !acuseYaEnviado && numCxLimpio.length >= 7 && typeof construirMensajeAcuseSolicitud === 'function';
 
   const toastLabel = esDirecta 
@@ -13252,12 +13318,7 @@ function enviarAcusePaso2(citaId) {
   const waUrlCx = `https://api.whatsapp.com/send?phone=${waNumCx}&text=${encodeURIComponent(msgCx)}`;
   window.open(waUrlCx, '_blank');
 
-  try {
-    let acusesMap = JSON.parse(localStorage.getItem('icde_acuses_wa_enviados') || '{}');
-    const ahora = Date.now();
-    (grupoCx.length ? grupoCx : [cita]).forEach(c => { if (c && c.id) acusesMap[String(c.id).trim()] = ahora; });
-    localStorage.setItem('icde_acuses_wa_enviados', JSON.stringify(acusesMap));
-  } catch (e) {}
+  marcarRecibidoClienteEnviado(grupoCx.length ? grupoCx : [cita]);
 
   toast(`📩 WhatsApp abierto para enviar el recibido a ${cita.cliente || waNumCx}`, 'success');
 
