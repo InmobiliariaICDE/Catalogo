@@ -1708,30 +1708,17 @@ function cargarInfoBarrioJSONP(barrioName) {
         function mostrarInstrucciones() {
             const panelElem = document.getElementById('panel-contenido');
             if (!panelElem) return;
-            // (Opcional) console.log para depurar:
-            
-            const html = `
-              <div id="panel-instrucciones" style="padding: 24px 20px 20px; color: #ccc; font-family: 'Outfit', sans-serif;">
-                <h2 style="font-size: 15px; color: #be8939; text-align: center; margin-bottom: 8px; margin-top: 0px; letter-spacing: 3px; font-weight: 600;">INVENTARIO POR SECTORES</h2>
-                <div style="width: 100%; height: 2px; background: #be8939; margin-bottom: 16px;"></div>
-                <div style="margin-bottom: 20px;">
-                  <iframe
-                  class="mi-video"
-                    width="90%"
-                    height="300"
-                    src="https://www.youtube.com/embed/WQM2qBT7Krs?vq=hd2160"
-                    frameborder="0"
-                    allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
-                    allowfullscreen
-                    style="display: block; margin: 0 auto; background: #000;">
-                  </iframe>
-                </div>
-                <p style="font-size: 16px; color: #ddd; font-weight: 500; text-align: center; margin: 16px 0 6px;">Selecciona en el mapa donde deseas tu propiedad📍</p>
-                <div id="sectores-list-home" style="display:flex; flex-direction:column; gap:8px; margin-top:14px;"></div>
-              </div>
-`;
-            panelElem.innerHTML = html;
-            if (typeof renderSectoresPanelHome === 'function') renderSectoresPanelHome();
+            if (typeof catalogProps !== 'undefined' && catalogProps.length && typeof renderSectoresPanelHome === 'function') {
+                renderSectoresPanelHome();
+                return;
+            }
+            panelElem.innerHTML = `
+              <div style="padding: 40px 20px; text-align: center; color: #ccc; font-family: 'Outfit', sans-serif;">
+                <h2 style="font-size: 15px; color: #be8939; margin: 0 0 8px; letter-spacing: 3px; font-weight: 600;">INVENTARIO POR SECTORES</h2>
+                <div style="width: 100%; height: 2px; background: #be8939; margin-bottom: 24px;"></div>
+                <div style="display:inline-block;width:36px;height:36px;border:3px solid rgba(190,137,57,.2);border-top-color:#be8939;border-radius:50%;animation:spin .8s linear infinite"></div>
+                <p style="color:#999;font-size:13px;margin-top:12px">Cargando sectores e inmuebles...</p>
+              </div>`;
         }
 
         /* ── SECTORES → COMUNAS → CASAS (SIN PINES EN EL MAPA) ── */
@@ -1824,24 +1811,31 @@ function cargarInfoBarrioJSONP(barrioName) {
             if (!sectorLayerGrp) sectorLayerGrp = L.layerGroup().addTo(map);
             if (!barriosInComunaGrp) barriosInComunaGrp = L.layerGroup().addTo(map);
             try {
-                const [gjRes, catData] = await Promise.all([
+                // Cargar primero datos_catalogo.json (instantáneo) y comunas en paralelo
+                const [gjRes, localData] = await Promise.all([
                     fetch('https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/comunas_neiva_1/FeatureServer/0/query?where=1%3D1&outFields=comuna&f=geojson').then(r => r.json()),
-                    (async () => {
-                        try {
-                            const ctrl = new AbortController();
-                            const tid = setTimeout(() => ctrl.abort(), 7000);
-                            const r = await fetch(CATALOG_DATA_URL + '&t=' + Date.now(), { signal: ctrl.signal });
-                            clearTimeout(tid);
-                            if (r.ok) { const d = await r.json(); if (Array.isArray(d) && d.length) return d; }
-                        } catch (_) {}
-                        const r2 = await fetch('datos_catalogo.json?_t=' + Date.now());
-                        return r2.json();
-                    })()
+                    fetch('datos_catalogo.json?_t=' + Date.now()).then(r => r.json()).catch(() => [])
                 ]);
                 comunasFeatures = (gjRes && gjRes.features) ? gjRes.features : [];
-                catalogProps = (Array.isArray(catData) ? catData : []).filter(p => String(p['Publicar'] || '').trim().toUpperCase() === 'SI');
+                catalogProps = (Array.isArray(localData) ? localData : []).filter(p => String(p['Publicar'] || '').trim().toUpperCase() === 'SI');
                 renderSectoresMap();
                 if (!curSectorId && !curComunaNum) renderSectoresPanelHome();
+
+                // Actualizar en segundo plano desde Apps Script sin bloquear la carga inicial
+                try {
+                    const ctrl = new AbortController();
+                    const tid = setTimeout(() => ctrl.abort(), 7000);
+                    const r = await fetch(CATALOG_DATA_URL + '&t=' + Date.now(), { signal: ctrl.signal });
+                    clearTimeout(tid);
+                    if (r.ok) {
+                        const liveData = await r.json();
+                        if (Array.isArray(liveData) && liveData.length) {
+                            catalogProps = liveData.filter(p => String(p['Publicar'] || '').trim().toUpperCase() === 'SI');
+                            renderSectoresMap();
+                            if (!curSectorId && !curComunaNum) renderSectoresPanelHome();
+                        }
+                    }
+                } catch (_) {}
             } catch (err) {
                 console.error('Error cargando sectores/comunas:', err);
             }
