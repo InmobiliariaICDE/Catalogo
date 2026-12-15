@@ -1519,7 +1519,7 @@ function handleBarrios(data) {
         onEachFeature(feature, layer) {
             layer.on('click', () => seleccionarBarrio(feature, layer));
             layer.on('mouseover', function() {
-                if (selectedFeature !== feature) this.setStyle({ fillOpacity: 0.55, weight: 2.5 });
+                if (selectedFeature !== feature) this.setStyle({ fillOpacity: 0.65, weight: 3.5 });
             });
             layer.on('mouseout', function() {
                 if (selectedFeature !== feature) geojsonLayer.resetStyle(this);
@@ -1534,8 +1534,10 @@ function estiloBarrio(feature) {
     const props = feature.properties || {};
     const sel = selectedFeature && (selectedFeature.properties || {}).name === props.name;
     if (sel) return { fillColor: '#c88b30', fillOpacity: 0.75, color: '#be8939', weight: 2.5 };
-    const fc = { 1: '#e74c3c', 2: '#f1c40f', 3: '#2ecc71' }[Number(props.estrato)] || '#3498db';
-    return { fillColor: fc, fillOpacity: 0.3, color: fc, weight: 1.5 };
+    const pal = ['#2563eb','#e11d48','#d97706','#7c3aed','#16a34a','#0891b2','#db2777','#ea580c','#4f46e5','#65a30d'];
+    let h = 0; const nm = String(props.name || ''); for (let i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) >>> 0;
+    const fc = { 1: '#e74c3c', 2: '#f1c40f', 3: '#2ecc71' }[Number(props.estrato)] || pal[h % pal.length];
+    return { fillColor: fc, fillOpacity: 0.45, color: fc, weight: 2.5 };
 }
 
 function refreshBarrioStyles() {
