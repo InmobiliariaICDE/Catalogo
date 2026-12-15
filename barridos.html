@@ -293,6 +293,7 @@ const MAIN_FOLDERS=[
  {id:'lotes',label:'CASA LOTE, LOTE Y LOTE EN CONJUNTO ⛳',match:s=>/casa lote|lote en conjunto|^lotes?\b/i.test(s)},
  {id:'aptos',label:'APTO Y APTO EN CONJUNTO 🏢',match:s=>/apto/i.test(s)},
  {id:'locales',label:'LOCAL, BODEGA Y OFICINA 🏪',match:s=>/local|bodega|oficina/i.test(s)},
+ {id:'comunas',label:'COMUNAS DE NEIVA 🗺️',match:s=>/comunas/i.test(s)},
  {id:'barrios',label:'INVENTARIO BARRIOS 🔍',match:s=>/inventario\s*barrios/i.test(s)}
 ];
 const BARRIO_ORDER=['LAS GRANJAS','QUIRINAL','SEVILLA','ALTICO','LOS CÁMBULOS I','LOS CÁMBULOS II','SANTA CLARA','LOS MOLINOS','SANTA LUCIA','ÁLAMOS NORTE','SANTA SOFIA','VILLA CAROLINA','VILLA URBE','SANTA LIBRADA','CHAPINERO','CAMPO NUÑEZ','LA TOMA'];
@@ -449,9 +450,11 @@ function render(reopenId){assignBarrios();fillFilter();grp.clearLayers();LY={};c
  for(const it of v){const g=it.geom;let l;
   if(g.t==='Point'){const b=getBarrioOfItem(it),pr=parseItemPrice(it.name),ch=b&&pr>0&&pr===minMap[b];l=L.marker(ll(g.c),{icon:pinIcon(it.name||'(sin nombre)',0,ch),zIndexOffset:ch?1100:0})}
   else if(g.t==='LineString')l=L.polyline(g.c.map(ll),{color:scol(it),weight:3});
-  else l=L.polygon(g.c.map(r=>r.map(ll)),{color:scol(it),weight:2,fillOpacity:.2});
+  else{const isCom=folderCat(it)==='comunas';l=L.polygon(g.c.map(r=>r.map(ll)),isCom?{color:scol(it),weight:2.2,opacity:.85,dashArray:'6 4',fillOpacity:.12}:{color:scol(it),weight:2,fillOpacity:.2})}
   l.on('click',x=>{if(mode){map.fire('click',x);return}L.DomEvent.stopPropagation(x);select(it.id)});
-  if(g.t==='Point')l.bindTooltip(it.name||'(sin nombre)');grp.addLayer(l);LY[it.id]=l}
+  if(g.t==='Point')l.bindTooltip(it.name||'(sin nombre)');
+  else if(folderCat(it)==='comunas'&&it.name)l.bindTooltip(it.name,{permanent:true,direction:'center',className:'comuna-lbl'});
+  grp.addLayer(l);if(g.t==='Polygon'&&folderCat(it)==='comunas'&&l.bringToBack)l.bringToBack();LY[it.id]=l}
  if(sel&&LY[sel]){const l=LY[sel];if(get(sel).geom.t==='Point'){l.setZIndexOffset(2000);if(l._icon)l._icon.classList.add('selpin')}else{l.setStyle({weight:6});l.bringToFront()}}
  renderCasasMap(reopenId,minMap);renderTree();placeLabels();updateCallsBadge()}
 function fit(){const a=Object.values(LY);if(!a.length)return;const b=L.featureGroup(a).getBounds();if(b.isValid())map.fitBounds(b,{padding:[30,30]})}
@@ -1067,30 +1070,27 @@ window.moveMatrizPin=mid=>{
  selM=mid;mode={k:'moveM',id:mid};bar();
 };
 const casas=L.layerGroup().addTo(map);LC.addOverlay(casas,'🏠 Casas del Sheet');
-const comunasLayer=L.layerGroup().addTo(map);LC.addOverlay(comunasLayer,'🗺️ Comunas de Neiva');
-(async function loadComunas(){
+async function loadComunas(){
+ if(S.meta.comunas1||S.items.some(i=>!i.deleted&&folderCat(i)==='comunas'))return;
  try{
   const r=await fetch('https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/comunas_neiva_1/FeatureServer/0/query?where=1%3D1&outFields=comuna&f=geojson');
   if(!r.ok)return;
   const gj=await r.json();
   const cols=['#e11d48','#2563eb','#16a34a','#d97706','#7c3aed','#0891b2','#db2777','#65a30d','#ea580c','#4f46e5'];
-  const layer=L.geoJSON(gj,{
-   interactive:false,
-   style:f=>{
-    const nm=String((f.properties&&f.properties.comuna)||'').replace(/\s+/g,' ').trim();
-    const num=(+nm.replace(/\D/g,'')||1)-1;
-    const c=cols[((num%cols.length)+cols.length)%cols.length];
-    return{color:c,weight:2.2,opacity:.85,dashArray:'6 4',fillColor:c,fillOpacity:.12};
-   },
-   onEachFeature:(f,l)=>{
-    const nm=String((f.properties&&f.properties.comuna)||'').replace(/\s+/g,' ').trim();
-    if(nm)l.bindTooltip(nm,{permanent:true,direction:'center',className:'comuna-lbl'});
-   }
-  });
-  layer.addTo(comunasLayer);
-  layer.bringToBack();
+  let added=0;
+  for(const f of(gj.features||[])){
+   const g=f.geometry;if(!g)continue;
+   const nm=String((f.properties&&f.properties.comuna)||'Comuna').replace(/\s+/g,' ').trim();
+   const num=(+nm.replace(/\D/g,'')||1)-1;
+   const c=cols[((num%cols.length)+cols.length)%cols.length];
+   const rings=g.type==='Polygon'?g.coordinates:(g.type==='MultiPolygon'?g.coordinates[0]:null);
+   if(!rings)continue;
+   S.items.push({id:uid(),name:nm,attrs:[],notes:'',photos:[],geom:{t:'Polygon',c:rings},layer:'Importados',folder:'Comunas de Neiva',created:new Date().toISOString(),color:c,styleUrl:'',inline:''});
+   added++;
+  }
+  if(added){S.meta.comunas1=1;save();}
  }catch(_){}
-})();
+}
 let dupIds=new Set();
 const codeOf=s=>{const m=String(s||'').match(/^\s*(\d+)/);return m?m[1]:''};
 const dupOld=i=>(i.layer==='Importados'||i.layer==='Editados')&&dupIds.has(i.id);
@@ -1145,6 +1145,7 @@ if($('#bs'))$('#bs').onclick=()=>loadCasas(true);
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
  S.items.forEach(i=>{if(i.layer==='Importados'&&!i.ok)i.ok=ik(i)});
  const seeded=await seedMap();if(seeded)setTimeout(()=>toast('Mapa ICDE cargado: '+seeded+' elementos'),800);
+ await loadComunas();
  if(!S.meta.u1&&S.items.length&&!noSave){await snapshot('antes de unificar nombres');let n=0;S.items.forEach(i=>{if(unify(i))n++});S.meta.u1=1;save();if(n)setTimeout(()=>toast('Unifiqué los nombres de campos en '+n+' elementos'),800)}
  render();if(!adminFilterCodes)map.setView([2.935,-75.281],13);loadCasas(false);
  setInterval(()=>{if(!document.hidden)loadCasas(false)},60000);
