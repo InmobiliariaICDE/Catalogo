@@ -215,6 +215,10 @@ h3{font-weight:500}
 /* ── TABS MOBILE ─────────────────────────────────── */
 .tabs-header{display:none}
 .tab-content{display:block}
+.sector-lbl{background:rgba(15,15,15,.82);border:1px solid rgba(190,137,57,.55);border-radius:8px;padding:4px 10px;color:#fff;font:700 12px/1.2 Outfit,sans-serif;text-align:center;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.45);pointer-events:none}
+.sector-lbl small{display:block;font-weight:500;font-size:11px;color:#d4a84b;margin-top:1px}
+.sector-card-btn{width:100%;text-align:left;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#eee;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;font-family:Outfit,sans-serif;transition:border-color .2s,background .2s}
+.sector-card-btn:hover{border-color:rgba(190,137,57,.7);background:rgba(190,137,57,.1)}
 /* ── MISC ────────────────────────────────────────── */
 .mi-video{width:90%;height:300px}
 .legend-gradient{flex:1;width:12px;background:linear-gradient(to top,red,orange,yellow,green);margin-bottom:6px;border-radius:4px}
@@ -430,7 +434,7 @@ function initMap() {
     });
     new ResetCtrl().addTo(map);
     cargarGeoJSONviaJSONP('barrios', 'handleBarrios');
-    cargarGeoJSONviaJSONP('puntos',  'handlePuntos');
+    initSectoresComunas();
     mostrarPanel();
 
     // Show map message while loading
@@ -462,7 +466,7 @@ function handleBarrios(data) {
                 if (selectedFeature !== feature) geojsonLayer.resetStyle(this);
             });
         }
-    }).addTo(map);
+    });
     createLayerControls();
 }
 
@@ -520,10 +524,12 @@ function mostrarPanel() {
 
 function ocultarPanel() {
     selectedFeature = null; selectedLayerRef = null;
+    curSectorId = null; curComunaNum = null;
     refreshBarrioStyles();
     if (selectedLabelMarker) { map.removeLayer(selectedLabelMarker); selectedLabelMarker = null; }
     if (barrioPopup) { map.closePopup(barrioPopup); barrioPopup = null; }
     if (initialCenter) map.setView([initialCenter.lat, initialCenter.lng], initialZoom);
+    if (typeof renderSectoresMap === 'function') renderSectoresMap();
     mostrarInstrucciones();
     const btn = document.getElementById('panel-close-btn');
     if (btn) btn.style.display = 'none';
@@ -1715,9 +1721,293 @@ function cargarInfoBarrioJSONP(barrioName) {
                   </iframe>
                 </div>
                 <p style="font-size: 16px; color: #ddd; font-weight: 500; text-align: center; margin: 16px 0 6px;">Selecciona en el mapa donde deseas tu propiedad📍</p>
+                <div id="sectores-list-home" style="display:flex; flex-direction:column; gap:8px; margin-top:14px;"></div>
               </div>
 `;
             panelElem.innerHTML = html;
+            if (typeof renderSectoresPanelHome === 'function') renderSectoresPanelHome();
+        }
+
+        /* ── SECTORES → COMUNAS → CASAS (SIN PINES EN EL MAPA) ── */
+        const CATALOG_DATA_URL = 'https://script.google.com/macros/s/AKfycbxki98uXR_fXbFCPynfzvQN5ibiwQY23zKpLkLKTL7A26GlipdC20oQTKOrUwAMeIJ2gw/exec?action=getData';
+        const SECTORES_DEF = [
+            { id: 'norte',   name: 'Sector Norte',   short: 'NORTE',   color: '#2563eb', comunas: [1, 2, 9],      desc: 'Comunas 1, 2 y 9 · Las Granjas, Santa Inés, Álamos Norte, Cándido' },
+            { id: 'centro',  name: 'Sector Centro',  short: 'CENTRO',  color: '#d97706', comunas: [3, 4],         desc: 'Comunas 3 y 4 · Centro, Quirinal, Sevilla, Altico' },
+            { id: 'oriente', name: 'Sector Oriente', short: 'ORIENTE', color: '#16a34a', comunas: [5, 7, 8, 10],  desc: 'Comunas 5, 7, 8 y 10 · La Floresta, Calixto, Las Palmas, Panorama' },
+            { id: 'sur',     name: 'Sector Sur',     short: 'SUR',     color: '#e11d48', comunas: [6],            desc: 'Comuna 6 · Canaima, Timanco, Oasis' }
+        ];
+        const COMUNA_COLORS = ['#e11d48','#2563eb','#16a34a','#d97706','#7c3aed','#0891b2','#db2777','#65a30d','#ea580c','#4f46e5'];
+        let comunasFeatures = [];
+        let catalogProps = [];
+        let sectorLayerGrp = null;
+        let curSectorId = null;
+        let curComunaNum = null;
+
+        function pipGeoRing(pt, ring) {
+            let ins = false;
+            for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+                const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+                if (((yi > pt[1]) !== (yj > pt[1])) && (pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi + 1e-15) + xi)) ins = !ins;
+            }
+            return ins;
+        }
+        function ptInComunaGeom(lat, lng, geom) {
+            if (!geom) return false;
+            const pt = [lng, lat];
+            if (geom.type === 'Polygon') return pipGeoRing(pt, geom.coordinates[0] || []);
+            if (geom.type === 'MultiPolygon') return (geom.coordinates || []).some(p => pipGeoRing(pt, p[0] || []));
+            return false;
+        }
+        function getComunaNum(feature) {
+            const nm = String((feature.properties && feature.properties.comuna) || '').trim();
+            return parseInt(nm.replace(/\D/g, ''), 10) || 0;
+        }
+        function getSectorOfComuna(num) {
+            return SECTORES_DEF.find(s => s.comunas.includes(num)) || null;
+        }
+        function getPropsForComuna(num) {
+            const feat = comunasFeatures.find(f => getComunaNum(f) === num);
+            return catalogProps.filter(p => {
+                const cRaw = String(p['Comuna'] || '').replace(/\D/g, '');
+                if (cRaw && parseInt(cRaw, 10) === num) return true;
+                if (feat) {
+                    const lat = parseFloat(String(p['Latitud'] || '').replace(',', '.'));
+                    const lng = parseFloat(String(p['Longitud'] || '').replace(',', '.'));
+                    if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && ptInComunaGeom(lat, lng, feat.geometry)) return true;
+                }
+                return false;
+            });
+        }
+        function getPropsForSector(secId) {
+            const s = SECTORES_DEF.find(x => x.id === secId);
+            if (!s) return [];
+            const seen = new Set();
+            const out = [];
+            s.comunas.forEach(num => {
+                getPropsForComuna(num).forEach(p => {
+                    const k = p['Código'] || p['Nombre'];
+                    if (!seen.has(k)) { seen.add(k); out.push(p); }
+                });
+            });
+            return out;
+        }
+        function mapCatalogItem(p) {
+            const pr = parseInt(String(p['Precio'] || '').replace(/[^\d]/g, ''), 10) || 0;
+            return {
+                Codigo: p['Código'] || '',
+                Nombre: p['Nombre'] || '',
+                TipoInmueble: p['Tipo de inmueble'] || 'Casa',
+                Precio: pr,
+                Habitaciones: p['Habitaciones'],
+                Baños: p['Baños'],
+                Garaje: p['Garaje'],
+                Cocina: p['Cocina'] || '',
+                Pisos: p['Pisos'],
+                'Área lote': p['Área lote'] || '',
+                'Área Construida': p['Área Construida'] || '',
+                Barrio: p['Barrio'] || '',
+                Contrato: p['Contrato'] || '',
+                Descripción: p['Descripción'] || '',
+                Rentabilidad: p['Rentabilidad'] || p['Retorno de la Inversión'] || '',
+                Imagenes: p['Imagenes'] || p['Image'] || ''
+            };
+        }
+
+        async function initSectoresComunas() {
+            if (!sectorLayerGrp) sectorLayerGrp = L.layerGroup().addTo(map);
+            try {
+                const [gjRes, catData] = await Promise.all([
+                    fetch('https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/comunas_neiva_1/FeatureServer/0/query?where=1%3D1&outFields=comuna&f=geojson').then(r => r.json()),
+                    (async () => {
+                        try {
+                            const ctrl = new AbortController();
+                            const tid = setTimeout(() => ctrl.abort(), 7000);
+                            const r = await fetch(CATALOG_DATA_URL + '&t=' + Date.now(), { signal: ctrl.signal });
+                            clearTimeout(tid);
+                            if (r.ok) { const d = await r.json(); if (Array.isArray(d) && d.length) return d; }
+                        } catch (_) {}
+                        const r2 = await fetch('datos_catalogo.json?_t=' + Date.now());
+                        return r2.json();
+                    })()
+                ]);
+                comunasFeatures = (gjRes && gjRes.features) ? gjRes.features : [];
+                catalogProps = (Array.isArray(catData) ? catData : []).filter(p => String(p['Publicar'] || '').trim().toUpperCase() === 'SI');
+                renderSectoresMap();
+                if (!curSectorId && !curComunaNum) renderSectoresPanelHome();
+            } catch (err) {
+                console.error('Error cargando sectores/comunas:', err);
+            }
+        }
+
+        function renderSectoresPanelHome() {
+            const box = document.getElementById('sectores-list-home');
+            if (!box || !comunasFeatures.length) return;
+            box.innerHTML = SECTORES_DEF.map(s => {
+                const cnt = getPropsForSector(s.id).length;
+                return `<button type="button" class="sector-card-btn" onclick="selectSector('${s.id}')">
+                    <div>
+                        <div style="font-size:14px; font-weight:700; display:flex; align-items:center; gap:8px;">
+                            <span style="width:10px; height:10px; border-radius:50%; background:${s.color}; display:inline-block;"></span>
+                            ${s.name}
+                        </div>
+                        <div style="font-size:12px; color:#999; margin-top:2px;">${s.desc}</div>
+                    </div>
+                    <span style="font-size:12px; font-weight:600; color:#d4a84b; white-space:nowrap;">${cnt} casas →</span>
+                </button>`;
+            }).join('');
+        }
+
+        function renderSectoresMap() {
+            if (!sectorLayerGrp || !comunasFeatures.length) return;
+            sectorLayerGrp.clearLayers();
+
+            if (!curSectorId && !curComunaNum) {
+                // Nivel 1: 4 Sectores
+                const sectorGroups = {};
+                SECTORES_DEF.forEach(s => { sectorGroups[s.id] = []; });
+
+                comunasFeatures.forEach(f => {
+                    const num = getComunaNum(f);
+                    const sec = getSectorOfComuna(num);
+                    if (!sec) return;
+                    const lyr = L.geoJSON(f, {
+                        style: { color: sec.color, weight: 2, fillColor: sec.color, fillOpacity: 0.28 }
+                    });
+                    lyr.eachLayer(l => {
+                        l.on('click', () => selectSector(sec.id));
+                        l.on('mouseover', () => l.setStyle({ fillOpacity: 0.48, weight: 3 }));
+                        l.on('mouseout', () => l.setStyle({ fillOpacity: 0.28, weight: 2 }));
+                    });
+                    lyr.addTo(sectorLayerGrp);
+                    sectorGroups[sec.id].push(lyr);
+                });
+
+                SECTORES_DEF.forEach(sec => {
+                    const arr = sectorGroups[sec.id];
+                    if (!arr.length) return;
+                    const bounds = L.featureGroup(arr).getBounds();
+                    const cnt = getPropsForSector(sec.id).length;
+                    L.marker(bounds.getCenter(), {
+                        interactive: false,
+                        icon: L.divIcon({
+                            className: '',
+                            html: `<div class="sector-lbl" style="transform:translate(-50%,-50%)">${sec.short}<small>${cnt} en venta</small></div>`,
+                            iconSize: [0, 0]
+                        })
+                    }).addTo(sectorLayerGrp);
+                });
+                return;
+            }
+
+            const sec = SECTORES_DEF.find(x => x.id === curSectorId);
+            if (!sec) return;
+
+            // Nivel 2 & 3: Comunas del sector seleccionado (sin pines de propiedades)
+            comunasFeatures.forEach(f => {
+                const num = getComunaNum(f);
+                if (!sec.comunas.includes(num)) return;
+                const col = COMUNA_COLORS[(num - 1) % COMUNA_COLORS.length];
+                const isSel = curComunaNum === num;
+                const dim = curComunaNum && !isSel;
+                const lyr = L.geoJSON(f, {
+                    style: {
+                        color: col,
+                        weight: isSel ? 3 : 2,
+                        dashArray: isSel ? '' : '5 4',
+                        fillColor: col,
+                        fillOpacity: isSel ? 0.35 : dim ? 0.08 : 0.25
+                    }
+                });
+                lyr.eachLayer(l => {
+                    l.on('click', () => selectComuna(num));
+                    l.on('mouseover', () => { if (!isSel) l.setStyle({ fillOpacity: 0.45, weight: 3 }); });
+                    l.on('mouseout', () => { if (!isSel) l.setStyle({ fillOpacity: dim ? 0.08 : 0.25, weight: 2 }); });
+                });
+                lyr.addTo(sectorLayerGrp);
+                const cnt = getPropsForComuna(num).length;
+                L.marker(lyr.getBounds().getCenter(), {
+                    interactive: false,
+                    icon: L.divIcon({
+                        className: '',
+                        html: `<div class="sector-lbl" style="transform:translate(-50%,-50%)">COMUNA ${num}<small>${cnt} en venta</small></div>`,
+                        iconSize: [0, 0]
+                    })
+                }).addTo(sectorLayerGrp);
+            });
+        }
+
+        function selectSector(secId) {
+            const sec = SECTORES_DEF.find(x => x.id === secId);
+            if (!sec) return;
+            curSectorId = secId;
+            curComunaNum = null;
+            selectedFeature = null;
+            renderSectoresMap();
+
+            const feats = comunasFeatures.filter(f => sec.comunas.includes(getComunaNum(f)));
+            if (feats.length) {
+                const b = L.geoJSON({ type: 'FeatureCollection', features: feats }).getBounds();
+                if (b.isValid()) map.fitBounds(b, { padding: [24, 24] });
+            }
+            if (resetDiv) resetDiv.style.display = '';
+            const closeBtn = document.getElementById('panel-close-btn');
+            if (closeBtn) closeBtn.style.display = '';
+
+            const panelElem = document.getElementById('panel-contenido');
+            if (panelElem) {
+                panelElem.innerHTML = `
+                    <div style="padding:16px 8px; color:#ccc; font-family:Outfit,sans-serif;">
+                        <button type="button" onclick="ocultarPanel()" style="background:none;border:0;color:#d4a84b;font-size:13px;cursor:pointer;padding:0;margin-bottom:8px;">← Volver a Sectores</button>
+                        <h2 style="margin:0 0 6px; font-size:20px; letter-spacing:4px; text-transform:uppercase; color:#fff;">${sec.name}</h2>
+                        <div class="modal-comparar-linea"></div>
+                        <p style="font-size:13px; color:#aaa; margin:10px 0 14px;">Selecciona una comuna para ver las propiedades en venta:</p>
+                        <div style="display:flex; flex-direction:column; gap:10px;">
+                            ${sec.comunas.map(num => {
+                                const col = COMUNA_COLORS[(num - 1) % COMUNA_COLORS.length];
+                                const cnt = getPropsForComuna(num).length;
+                                return `<button type="button" class="sector-card-btn" onclick="selectComuna(${num})">
+                                    <div style="display:flex; align-items:center; gap:10px;">
+                                        <span style="width:12px; height:12px; border-radius:50%; background:${col}; display:inline-block;"></span>
+                                        <span style="font-size:15px; font-weight:700;">Comuna ${num}</span>
+                                    </div>
+                                    <span style="font-size:13px; font-weight:600; color:#4ade80;">${cnt} en venta →</span>
+                                </button>`;
+                            }).join('')}
+                        </div>
+                    </div>`;
+            }
+        }
+
+        function selectComuna(num) {
+            const sec = getSectorOfComuna(num);
+            if (sec) curSectorId = sec.id;
+            curComunaNum = num;
+            renderSectoresMap();
+
+            const feat = comunasFeatures.find(f => getComunaNum(f) === num);
+            if (feat) {
+                const b = L.geoJSON(feat).getBounds();
+                if (b.isValid()) map.fitBounds(b, { padding: [24, 24] });
+            }
+            if (resetDiv) resetDiv.style.display = '';
+            const closeBtn = document.getElementById('panel-close-btn');
+            if (closeBtn) closeBtn.style.display = '';
+
+            const items = getPropsForComuna(num).map(mapCatalogItem);
+            handleInfoBarrio({
+                barrioName: 'Comuna ' + num,
+                general: {},
+                amenidades: [],
+                resumenInmuebles: { totalInmuebles: items.length },
+                inmuebles: items
+            });
+            const panelElem = document.getElementById('panel-contenido');
+            if (panelElem && sec) {
+                const nav = document.createElement('div');
+                nav.style.cssText = 'padding:4px 0 6px;';
+                nav.innerHTML = `<button type="button" onclick="selectSector('${sec.id}')" style="background:none;border:0;color:#d4a84b;font-size:13px;cursor:pointer;padding:0;">← Volver a ${sec.name}</button>`;
+                panelElem.prepend(nav);
+            }
         }
 
         function compartirInmueble(codigo) {
