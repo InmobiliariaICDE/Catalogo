@@ -64,6 +64,7 @@
 </script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
     <!-- Favicon e Iconos para Google y Dispositivos -->
     <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=2" />
@@ -215,7 +216,7 @@ h3{font-weight:500}
 /* ── TABS MOBILE ─────────────────────────────────── */
 .tabs-header{display:none}
 .tab-content{display:block}
-.sector-lbl{background:rgba(15,15,15,.82);border:1px solid rgba(190,137,57,.55);border-radius:8px;padding:4px 10px;color:#fff;font:700 12px/1.2 Outfit,sans-serif;text-align:center;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.45);pointer-events:none}
+.sector-lbl{display:inline-block;width:max-content!important;background:rgba(15,15,15,.85);border:1px solid rgba(190,137,57,.6);border-radius:8px;padding:4px 10px;color:#fff;font:700 12px/1.2 Outfit,sans-serif;text-align:center;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.45);pointer-events:none}
 .sector-lbl small{display:block;font-weight:500;font-size:11px;color:#d4a84b;margin-top:1px}
 .sector-card-btn{width:100%;text-align:left;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#eee;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;font-family:Outfit,sans-serif;transition:border-color .2s,background .2s}
 .sector-card-btn:hover{border-color:rgba(190,137,57,.7);background:rgba(190,137,57,.1)}
@@ -1862,30 +1863,29 @@ function cargarInfoBarrioJSONP(barrioName) {
             sectorLayerGrp.clearLayers();
 
             if (!curSectorId && !curComunaNum) {
-                // Nivel 1: 4 Sectores
-                const sectorGroups = {};
-                SECTORES_DEF.forEach(s => { sectorGroups[s.id] = []; });
-
-                comunasFeatures.forEach(f => {
-                    const num = getComunaNum(f);
-                    const sec = getSectorOfComuna(num);
-                    if (!sec) return;
-                    const lyr = L.geoJSON(f, {
-                        style: { color: sec.color, weight: 2, fillColor: sec.color, fillOpacity: 0.28 }
+                // Nivel 1: 4 Sectores (sin líneas internas de comunas)
+                SECTORES_DEF.forEach(sec => {
+                    const secFeats = comunasFeatures.filter(f => sec.comunas.includes(getComunaNum(f)));
+                    if (!secFeats.length) return;
+                    let geoData = null;
+                    let hasUnion = false;
+                    if (typeof turf !== 'undefined') {
+                        try {
+                            geoData = secFeats.reduce((acc, f) => acc ? turf.union(acc, f) : f, null);
+                            if (geoData) hasUnion = true;
+                        } catch (_) { geoData = null; }
+                    }
+                    const lyr = L.geoJSON(geoData || { type: 'FeatureCollection', features: secFeats }, {
+                        style: { color: sec.color, weight: hasUnion ? 2.5 : 0, stroke: hasUnion, fillColor: sec.color, fillOpacity: 0.30 }
                     });
                     lyr.eachLayer(l => {
                         l.on('click', () => selectSector(sec.id));
-                        l.on('mouseover', () => l.setStyle({ fillOpacity: 0.48, weight: 3 }));
-                        l.on('mouseout', () => l.setStyle({ fillOpacity: 0.28, weight: 2 }));
+                        l.on('mouseover', () => lyr.setStyle({ fillOpacity: 0.48, weight: hasUnion ? 3.5 : 0 }));
+                        l.on('mouseout', () => lyr.setStyle({ fillOpacity: 0.30, weight: hasUnion ? 2.5 : 0 }));
                     });
                     lyr.addTo(sectorLayerGrp);
-                    sectorGroups[sec.id].push(lyr);
-                });
 
-                SECTORES_DEF.forEach(sec => {
-                    const arr = sectorGroups[sec.id];
-                    if (!arr.length) return;
-                    const bounds = L.featureGroup(arr).getBounds();
+                    const bounds = lyr.getBounds();
                     const cnt = getPropsForSector(sec.id).length;
                     L.marker(bounds.getCenter(), {
                         interactive: false,
