@@ -137,6 +137,8 @@ body.embed #mw .map-q-wrap.open input{border-radius:8px 8px 0 0}
 .qs-tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qs-tx b{font-weight:600;color:#202124}
 .qs-tx span{color:#70757a;margin-left:4px;font-size:12.5px}
+.leaflet-tooltip.comuna-lbl{background:none;border:0;box-shadow:none;padding:0;font:700 12px/1.1 system-ui,sans-serif;color:#0f172a;-webkit-text-stroke:3px rgba(255,255,255,.9);paint-order:stroke fill;text-shadow:0 1px 3px rgba(255,255,255,.95);pointer-events:none;white-space:nowrap}
+.leaflet-tooltip.comuna-lbl::before{display:none}
 </style></head><body>
 <div id="app">
 <header><a id="btnBackHome" href="index.html" title="Volver al inicio" style="color:#fff;text-decoration:none;background:#ffffff26;padding:8px 10px;border-radius:10px;font-size:14px">←<span class="lbl"> Inicio</span></a><b>🗺️ Mapa de Barridos</b>
@@ -1065,6 +1067,30 @@ window.moveMatrizPin=mid=>{
  selM=mid;mode={k:'moveM',id:mid};bar();
 };
 const casas=L.layerGroup().addTo(map);LC.addOverlay(casas,'🏠 Casas del Sheet');
+const comunasLayer=L.layerGroup().addTo(map);LC.addOverlay(comunasLayer,'🗺️ Comunas de Neiva');
+(async function loadComunas(){
+ try{
+  const r=await fetch('https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/comunas_neiva_1/FeatureServer/0/query?where=1%3D1&outFields=comuna&f=geojson');
+  if(!r.ok)return;
+  const gj=await r.json();
+  const cols=['#e11d48','#2563eb','#16a34a','#d97706','#7c3aed','#0891b2','#db2777','#65a30d','#ea580c','#4f46e5'];
+  const layer=L.geoJSON(gj,{
+   interactive:false,
+   style:f=>{
+    const nm=String((f.properties&&f.properties.comuna)||'').replace(/\s+/g,' ').trim();
+    const num=(+nm.replace(/\D/g,'')||1)-1;
+    const c=cols[((num%cols.length)+cols.length)%cols.length];
+    return{color:c,weight:2.2,opacity:.85,dashArray:'6 4',fillColor:c,fillOpacity:.12};
+   },
+   onEachFeature:(f,l)=>{
+    const nm=String((f.properties&&f.properties.comuna)||'').replace(/\s+/g,' ').trim();
+    if(nm)l.bindTooltip(nm,{permanent:true,direction:'center',className:'comuna-lbl'});
+   }
+  });
+  layer.addTo(comunasLayer);
+  layer.bringToBack();
+ }catch(_){}
+})();
 let dupIds=new Set();
 const codeOf=s=>{const m=String(s||'').match(/^\s*(\d+)/);return m?m[1]:''};
 const dupOld=i=>(i.layer==='Importados'||i.layer==='Editados')&&dupIds.has(i.id);
