@@ -681,15 +681,29 @@ function saveCitaToSheet(cita) {
   const ss = getSpreadsheet();
   let sheet = ss.getSheetByName('CRM_Citas');
 
-  const headers = ['id', 'codigo', 'fecha', 'hora', 'estado', 'oferto', 'oferta', 'notas', 'cliente', 'celular', 'inmobiliaria'];
+  const headers = ['id', 'codigo', 'fecha', 'hora', 'estado', 'oferto', 'oferta', 'notas', 'cliente', 'celular', 'inmobiliaria', 'solicitudaliadoenviada', 'recibidoclienteenviado'];
 
   if (!sheet) {
     sheet = ss.insertSheet('CRM_Citas');
     sheet.appendRow(headers);
     sheet.setFrozenRows(1);
+  } else {
+    const rawHeaders = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0];
+    const normHeaders = rawHeaders.map(h => String(h || '').trim().toLowerCase());
+    headers.forEach(h => {
+      if (normHeaders.indexOf(h) === -1) {
+        sheet.getRange(1, rawHeaders.length + 1).setValue(h);
+        rawHeaders.push(h);
+        normHeaders.push(h);
+      }
+    });
   }
 
-  const rowData = headers.map(h => cita[h] || '');
+  const rowData = headers.map(h => {
+    if (h === 'solicitudaliadoenviada') return cita.solicitudAliadoEnviada || cita.solicitudaliadoenviada || '';
+    if (h === 'recibidoclienteenviado') return cita.recibidoClienteEnviado || cita.recibidoclienteenviado || '';
+    return cita[h] || '';
+  });
 
   const data = sheet.getDataRange().getValues();
   let rowIndex = -1;
