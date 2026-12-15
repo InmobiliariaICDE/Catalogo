@@ -94,16 +94,11 @@ details{margin-bottom:10px}summary{cursor:pointer;font-weight:600;color:var(--pd
 .pin span.hl{display:none}
 .pin img.bg{width:26px;height:26px;background:#000;border:1px solid #fff;border-radius:4px;box-shadow:0 1px 4px #0008;filter:none}
 .selpin img.bg{outline:3px solid #f59e0b}
-<<<<<<< HEAD
-@keyframes cheapPulse{0%,100%{filter:drop-shadow(0 0 8px #22c55e) drop-shadow(0 0 4px #22c55e) brightness(1.15);transform:scale(1.16)}50%{filter:drop-shadow(0 0 2px rgba(34,197,94,.45));transform:scale(1)}}
-.pin.cheapest img{animation:cheapPulse 1.1s ease-in-out infinite}
-.pin.cheapest img.bg{border-color:#22c55e;box-shadow:0 0 10px 2px rgba(34,197,94,.9)}
-=======
 @keyframes cheapPulse{0%,100%{transform:scale(1);opacity:.95;box-shadow:0 0 0 0 rgba(34,197,94,.95),0 0 14px 4px rgba(34,197,94,.85)}50%{transform:scale(1.22);opacity:1;box-shadow:0 0 0 10px rgba(34,197,94,0),0 0 22px 8px rgba(22,163,74,.9)}}
 .cheap-pin .pin{position:relative}
 .cheap-pin .pin::before{content:"";position:absolute;left:-3px;top:-3px;width:32px;height:32px;border-radius:50%;background:radial-gradient(circle,rgba(34,197,94,.95) 0%,rgba(22,163,74,.4) 60%,transparent 100%);animation:cheapPulse 1.1s infinite ease-in-out;z-index:-1;pointer-events:none}
 .cheap-pin .pin img.bg{border-color:#22c55e}
->>>>>>> 55f93ace5bdddd77227e03caf9b134d033eb99f0
+.pin.cheapest img{animation:cheapPulse 1.1s ease-in-out infinite}
 .mm-pop .leaflet-popup-content-wrapper{padding:0;border-radius:3px;box-shadow:0 2px 7px rgba(0,0,0,.3);overflow:hidden}
 .mm-pop .leaflet-popup-content{margin:0;width:336px!important;max-width:calc(100vw - 44px)!important;font-family:Roboto,Arial,sans-serif;color:#202124}
 .mm-pop .leaflet-popup-close-button{top:10px;right:10px;font-size:20px;color:#70757a;width:24px;height:24px;line-height:24px}
@@ -331,7 +326,6 @@ function isItemHidden(it){
 function isMatrizHidden(b){return hideKeys.has('f:barrios')||hideKeys.has('b:'+b)||hideKeys.has('m:'+b)}
 function baseVisible(){const f=$('#fl').value,q=_qAddrMode?'':$('#q').value.toLowerCase();return S.items.filter(i=>!dupOld(i)&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!adminFilterCodes||i.geom.t!=='Point'||adminFilterCodes.has(codeOf(i.name)))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
 function visible(){return baseVisible().filter(i=>!isItemHidden(i))}
-<<<<<<< HEAD
 function parsePNum(v){const n=+String(v||'').replace(/[^\d]/g,'');return n>0?n:0}
 function parseItemPrice(s){const m=String(s||'').match(/\$\s*([\d.,]+)\s*(mll|mill|m)?/i);if(!m)return 0;if(m[2])return(+m[1].replace(/\./g,'').replace(',','.')||0)*1e6;const n=+m[1].replace(/[^\d]/g,'')||0;return n>0&&n<1e5?n*1e6:n}
 function getBarrioOfItem(it){if(it._barrio&&it._barrio!=='OTROS')return it._barrio;if(it.geom&&it.geom.t==='Point'){const h=B_POLYS.find(p=>pipRing(it.geom.c,p.ring));if(h)return h.name}return''}
@@ -350,46 +344,24 @@ function computeCheapestByBarrio(v){
  for(const it of v){if(it.geom&&it.geom.t==='Point')upd(getBarrioOfItem(it),parseItemPrice(it.name))}
  return min;
 }
-function renderCasasMap(minMap){
+function renderCasasMap(reopenId,minMap){
  if(typeof casas==='undefined')return;
  casas.clearLayers();const q=_qAddrMode?'':$('#q').value.toLowerCase(),f=$('#fl').value;
  if(f!=='all')return;
  const min=minMap||computeCheapestByBarrio(visible());
-=======
-function renderCasasMap(reopenId){
- if(typeof casas==='undefined')return;
- casas.clearLayers();const q=_qAddrMode?'':$('#q').value.toLowerCase(),f=$('#fl').value;
- if(f!=='all')return;
- let cheapId=null,cheapPrice=Infinity;
->>>>>>> 55f93ace5bdddd77227e03caf9b134d033eb99f0
  for(const m of MCASAS){
   if(isMatrizHidden(m.barrio))continue;
   if(adminFilterCodes&&!adminFilterCodes.has(ck(m.p)))continue;
   if(q&&!m.search.includes(q))continue;
-<<<<<<< HEAD
-  const pr=parsePNum(m.p['Precio']),ch=pr>0&&pr===min[m.barrio];
-  const mk=L.marker(m.c,{icon:pinIcon(m.title,1,ch),zIndexOffset:ch?1100:500}).bindTooltip(m.tip).bindPopup(casaPop(m.p,m.c),{className:'mm-pop',maxWidth:350,minWidth:320});
-  mk.on('click',()=>{selM=m.id;if(sel)closeEd();else renderTree()});
-=======
-  if(bKey(m.barrio)!=='granjas')continue;
-  const tp=nz(m.p['Tipo de inmueble']);
-  if(tp&&!tp.startsWith('casa'))continue;
-  const pr=+String(m.p['Precio']||'').replace(/[^\d]/g,'')||0;
-  if(pr>0&&pr<cheapPrice){cheapPrice=pr;cheapId=m.id}
- }
- for(const m of MCASAS){
-  if(isMatrizHidden(m.barrio))continue;
-  if(adminFilterCodes&&!adminFilterCodes.has(ck(m.p)))continue;
-  if(q&&!m.search.includes(q))continue;
-  const isSel=selM===m.id,isCheap=m.id===cheapId;
-  const mk=L.marker(m.c,{icon:pinIcon(m.title,1),zIndexOffset:isSel?2000:isCheap?1500:500}).bindTooltip(isCheap?'💡 Más económica de Granjas · '+m.tip:m.tip).bindPopup(()=>casaPop(m.p,m.c,m.id),{className:'mm-pop',maxWidth:350,minWidth:320});
+  const pr=parsePNum(m.p['Precio']),isSel=selM===m.id,isCheap=pr>0&&pr===min[m.barrio];
+  const mk=L.marker(m.c,{icon:pinIcon(m.title,1,isCheap),zIndexOffset:isSel?2000:isCheap?1500:500}).bindTooltip(isCheap?'💡 Más económica de '+m.barrio+' · '+m.tip:m.tip).bindPopup(()=>casaPop(m.p,m.c,m.id),{className:'mm-pop',maxWidth:350,minWidth:320});
   mk.on('click',()=>{if(mode){map.fire('click',{latlng:mk.getLatLng()});return}selM=m.id;if(sel)closeEd();else renderTree()});
->>>>>>> 55f93ace5bdddd77227e03caf9b134d033eb99f0
   mk.addTo(casas);m.mk=mk;
   if(isSel&&mk._icon)mk._icon.classList.add('selpin');
   if(isCheap&&mk._icon)mk._icon.classList.add('cheap-pin');
   if(reopenId&&reopenId===m.id)setTimeout(()=>mk.openPopup(),40);
  }
+}
 }
 function fitAdminFilter(){
  if(!adminFilterCodes)return;
@@ -472,11 +444,7 @@ function renderTree(){
  }
  $('#ul').innerHTML=html;
 }
-<<<<<<< HEAD
-function render(){assignBarrios();fillFilter();grp.clearLayers();LY={};const v=visible(),minMap=computeCheapestByBarrio(v);
-=======
-function render(reopenId){assignBarrios();fillFilter();grp.clearLayers();LY={};const v=visible();
->>>>>>> 55f93ace5bdddd77227e03caf9b134d033eb99f0
+function render(reopenId){assignBarrios();fillFilter();grp.clearLayers();LY={};const v=visible(),minMap=computeCheapestByBarrio(v);
  for(const it of v){const g=it.geom;let l;
   if(g.t==='Point'){const b=getBarrioOfItem(it),pr=parseItemPrice(it.name),ch=b&&pr>0&&pr===minMap[b];l=L.marker(ll(g.c),{icon:pinIcon(it.name||'(sin nombre)',0,ch),zIndexOffset:ch?1100:0})}
   else if(g.t==='LineString')l=L.polyline(g.c.map(ll),{color:scol(it),weight:3});
@@ -484,11 +452,7 @@ function render(reopenId){assignBarrios();fillFilter();grp.clearLayers();LY={};c
   l.on('click',x=>{if(mode){map.fire('click',x);return}L.DomEvent.stopPropagation(x);select(it.id)});
   if(g.t==='Point')l.bindTooltip(it.name||'(sin nombre)');grp.addLayer(l);LY[it.id]=l}
  if(sel&&LY[sel]){const l=LY[sel];if(get(sel).geom.t==='Point'){l.setZIndexOffset(2000);if(l._icon)l._icon.classList.add('selpin')}else{l.setStyle({weight:6});l.bringToFront()}}
-<<<<<<< HEAD
- renderCasasMap(minMap);renderTree();placeLabels()}
-=======
- renderCasasMap(reopenId);renderTree();placeLabels();updateCallsBadge()}
->>>>>>> 55f93ace5bdddd77227e03caf9b134d033eb99f0
+ renderCasasMap(reopenId,minMap);renderTree();placeLabels();updateCallsBadge()}
 function fit(){const a=Object.values(LY);if(!a.length)return;const b=L.featureGroup(a).getBounds();if(b.isValid())map.fitBounds(b,{padding:[30,30]})}
 function select(id){selM=null;sel=id;const it=get(id);if(it){const c=folderCat(it);openKeys.add('f:'+c);hideKeys.delete('f:'+c);if(c==='barrios'&&it._barrio){openKeys.add('b:'+it._barrio);hideKeys.delete('b:'+it._barrio)}}edit(id);render();const l=LY[id];if(l)it.geom.t==='Point'?map.setView(l.getLatLng(),Math.max(map.getZoom(),16)):map.fitBounds(l.getBounds(),{maxZoom:17})}
 function closeEd(){sel=null;ESid=null;$('#panel').hidden=true;document.body.classList.remove('ed-open');setTimeout(()=>map.invalidateSize(),40);render()}
