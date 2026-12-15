@@ -1473,7 +1473,7 @@ let barrioInfoWindow = null;
 let heatmapLegendEl = null, toggleHeatEl = null, poiMarkers = [];
 
 function initMap() {
-    map = L.map('map', { center: [2.9389, -75.2803], zoom: 13 });
+    map = L.map('map', { center: [2.9389, -75.2803], zoom: 13, zoomSnap: 0.25, zoomDelta: 0.5 });
     L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
         attribution: '&copy; Google Maps',
         maxZoom: 20
@@ -3084,7 +3084,7 @@ function cargarInfoBarrioJSONP(barrioName) {
             const feats = comunasFeatures.filter(f => sec.comunas.includes(getComunaNum(f)));
             if (feats.length) {
                 const b = L.geoJSON({ type: 'FeatureCollection', features: feats }).getBounds();
-                if (b.isValid()) map.fitBounds(b, { padding: [24, 24] });
+                if (b.isValid()) map.fitBounds(b, { padding: [10, 10], animate: true });
             }
             if (resetDiv) resetDiv.style.display = '';
             const closeBtn = document.getElementById('panel-close-btn');
@@ -3127,7 +3127,7 @@ function cargarInfoBarrioJSONP(barrioName) {
             const feat = comunasFeatures.find(f => getComunaNum(f) === num);
             if (feat) {
                 const b = L.geoJSON(feat).getBounds();
-                if (b.isValid()) map.fitBounds(b, { padding: [24, 24] });
+                if (b.isValid()) map.fitBounds(b, { padding: [10, 10], animate: true });
             }
             if (resetDiv) resetDiv.style.display = '';
             const closeBtn = document.getElementById('panel-close-btn');
