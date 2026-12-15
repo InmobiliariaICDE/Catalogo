@@ -11614,6 +11614,9 @@ function renderCitas(){
           <button class="chip-filtro ${citasActiveFilterType === 'semana' ? 'sel' : ''}" onclick="filterCitas('semana',this)">Semana</button>
           <button class="chip-filtro ${citasActiveFilterType === 'mes' ? 'sel' : ''}" onclick="filterCitas('mes',this)">Mes</button>
           <button class="chip-filtro ${citasActiveFilterType === 'todas' ? 'sel' : ''}" onclick="filterCitas('todas',this)">Todas</button>
+          <button class="chip-filtro ${citasActiveFilterType === 'por_confirmar' ? 'sel' : ''}" id="btnFiltroCitasPorConfirmar" onclick="filterCitas('por_confirmar',this)" title="Ver todas las citas pendientes por confirmar" style="gap:5px; display:inline-flex; align-items:center; ${citasActiveFilterType === 'por_confirmar' ? 'background:rgba(236,72,153,0.22); border-color:#ec4899; color:#fff;' : 'border-color:rgba(236,72,153,0.4); color:#f9a8d4;'}">
+            ⏳ Por Confirmar <span id="badgeCitasPorConfirmarCount" style="background:#ec4899; color:#fff; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px;">${(citas || []).filter(c => c && c.estado === 'solicito_visita').length}</span>
+          </button>
           <div style="width:1px; height:20px; background:rgba(255,255,255,0.1); margin:0 2px; flex-shrink:0;"></div>
           <button class="chip-filtro ${citasGrillaActive ? 'sel' : ''}" onclick="toggleCitasGrilla()" title="Vista tipo horario semanal" style="gap:4px; display:flex; align-items:center;">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
@@ -13284,17 +13287,50 @@ function filterCitas(tipo, btn){
   citasActiveFilterType = tipo;
   citasActiveFilterValue = '';
 
+  if (tipo === 'por_confirmar' && typeof citasGrillaActive !== 'undefined' && citasGrillaActive) {
+    citasGrillaActive = false;
+    try { localStorage.setItem('icde_citas_grilla_active', 'false'); } catch(e) {}
+    if (typeof renderCitas === 'function') {
+      renderCitas();
+      return;
+    }
+  }
+
   if(btn){
     btn.parentElement.querySelectorAll('.chip-filtro').forEach(b => b.classList.remove('sel'));
     btn.classList.add('sel');
   }
 
+  const btnPorConf = document.getElementById('btnFiltroCitasPorConfirmar');
+  if (btnPorConf) {
+    if (tipo === 'por_confirmar') {
+      btnPorConf.style.background = 'rgba(236,72,153,0.22)';
+      btnPorConf.style.borderColor = '#ec4899';
+      btnPorConf.style.color = '#fff';
+    } else {
+      btnPorConf.style.background = '';
+      btnPorConf.style.borderColor = 'rgba(236,72,153,0.4)';
+      btnPorConf.style.color = '#f9a8d4';
+    }
+  }
+
   const elSelFecha = document.getElementById('citasSelFecha');
   if (elSelFecha) {
-    elSelFecha.textContent = tipo === 'hoy' ? 'Mostrando citas de hoy' : '';
+    if (tipo === 'hoy') elSelFecha.textContent = 'Mostrando citas de hoy';
+    else if (tipo === 'por_confirmar') elSelFecha.textContent = 'Mostrando citas pendientes por confirmar';
+    else elSelFecha.textContent = '';
   }
 
   aplicarFiltroYBusquedaCitas();
+}
+
+function verTodasCitasPorConfirmar() {
+  citasActiveFilterType = 'por_confirmar';
+  citasActiveFilterValue = '';
+  citasGrillaActive = false;
+  try { localStorage.setItem('icde_citas_grilla_active', 'false'); } catch(e) {}
+  if (typeof showTab === 'function') showTab('citas');
+  if (typeof renderCitas === 'function') renderCitas();
 }
 
 function buscarCitas(val){
@@ -13345,6 +13381,8 @@ function aplicarFiltroYBusquedaCitas(){
     });
   } else if (citasActiveFilterType === 'fecha') {
     filtered = citas.filter(c => getFechaISO(c.fecha) === citasActiveFilterValue);
+  } else if (citasActiveFilterType === 'por_confirmar') {
+    filtered = citas.filter(c => c && c.estado === 'solicito_visita');
   }
 
   if (searchTermCitas) {
@@ -13404,6 +13442,12 @@ function actualizarAlertaCitasPendientes() {
         headerBadge.style.background = 'rgba(255,255,255,0.15)';
         headerBadge.style.color = '#aaa';
       }
+    }
+
+    const porConfBadge = document.getElementById('badgeCitasPorConfirmarCount');
+    if (porConfBadge && typeof citas !== 'undefined' && Array.isArray(citas)) {
+      const porConfCount = citas.filter(c => c && c.estado === 'solicito_visita').length;
+      porConfBadge.textContent = porConfCount;
     }
   } catch(e) {
     console.error("Error en actualizarAlertaCitasPendientes:", e);
@@ -14830,8 +14874,9 @@ function verificarRecordatoriosCitasPorConfirmar(force = false) {
         <strong>${dest.etiquetaVisual}</strong><br>
         🏠 ${propNom}${codTxt}<br>
         👤 Cliente: <strong>${clienteNom}</strong>${fechaVisual || horaFmt ? `<br><span style="font-size:11px; color:var(--gold);">📅 ${fechaVisual}${horaFmt ? ` · 🕒 ${horaFmt}` : ''}</span>` : ''}
-        <div style="margin-top:8px;">
+        <div style="margin-top:8px; display:flex; flex-direction:column; gap:5px;">
           <button class="btn btn-sm" onclick="abrirTarjetaCitaModal('${citaIdEsc}')" style="width:100%; padding:5px 10px; font-size:11px; font-weight:700; border-radius:6px; background:linear-gradient(135deg,#ec4899,#be185d); color:#fff; border:none; cursor:pointer;">⚡ Abrir Tarjeta de Cita</button>
+          <button class="btn btn-sm" onclick="verTodasCitasPorConfirmar()" style="width:100%; padding:4px 10px; font-size:10.5px; font-weight:600; border-radius:6px; background:rgba(255,255,255,0.1); color:#f9a8d4; border:1px solid rgba(236,72,153,0.45); cursor:pointer;">📋 Ver Todas por Confirmar (${pendientesPorConfirmar.length})</button>
         </div>`;
 
       triggerMascotReminder(msgVisual, msgHablado, 18000);
