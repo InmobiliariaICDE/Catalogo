@@ -9150,6 +9150,7 @@ font-weight: 500;
                 filtros['Garaje'] = [];
                 filtros['Pisos'] = [];
                 filtros['Buscar'] = '';
+                document.querySelectorAll('.sec-btn-idx').forEach(b => b.classList.remove('active'));
                 aplicarFiltros();
                 actualizarConteos();
                 refreshLimpiar();
@@ -10240,6 +10241,8 @@ font-weight: 500;
                         return matchedCount === qWords.length;
                     }
                     function aplicarFiltros() {
+                        const zAct = Array.isArray(filtros['Zona']) ? filtros['Zona'] : [];
+                        document.querySelectorAll('.sec-btn-idx').forEach(b => b.classList.toggle('active', zAct.includes(b.dataset.zona)));
                         // 5.1. Filtramos datos según TODO lo que tenga el objeto filtros
                         let filtrados = datos.filter(d => {
                             // Filtro por IDs específicos (Prioridad absoluta)
