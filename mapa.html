@@ -1598,7 +1598,7 @@ function ocultarPanel() {
 
 function abrirPopupBarrio(htmlIW) {
     if (barrioPopup) { map.closePopup(barrioPopup); barrioPopup = null; }
-    if (!selectedCenter) return;
+    if (!selectedFeature || !selectedCenter) return;
     barrioPopup = L.popup({ maxWidth: 360, minWidth: 340, maxHeight: 480, autoPan: true, autoPanPadding: [20, 80], closeButton: false, offset: L.point(0, 10) })
         .setLatLng(selectedCenter).setContent(htmlIW).openOn(map);
     setTimeout(function() {
@@ -2580,7 +2580,11 @@ function cargarInfoBarrioJSONP(barrioName) {
                         </div>
                         </div>`;
 
-                        abrirPopupBarrio(htmlIW);
+                        if (selectedFeature && (amenidades.length > 0 || Object.values(general || {}).some(v => v != null && String(v).trim() !== ''))) {
+                            abrirPopupBarrio(htmlIW);
+                        } else if (barrioPopup) {
+                            map.closePopup(barrioPopup); barrioPopup = null;
+                        }
                         // Attach close button listener after popup opens
                         setTimeout(() => {
                             const closeBtn = document.querySelector('.iw-close-btn');
@@ -3078,7 +3082,8 @@ function cargarInfoBarrioJSONP(barrioName) {
             if (!sec) return;
             curSectorId = secId;
             curComunaNum = null;
-            selectedFeature = null;
+            selectedFeature = null; selectedCenter = null;
+            if (barrioPopup) { map.closePopup(barrioPopup); barrioPopup = null; }
             renderSectoresMap();
 
             const feats = comunasFeatures.filter(f => sec.comunas.includes(getComunaNum(f)));
@@ -3122,6 +3127,8 @@ function cargarInfoBarrioJSONP(barrioName) {
             const sec = getSectorOfComuna(num);
             if (sec) curSectorId = sec.id;
             curComunaNum = num;
+            selectedFeature = null; selectedCenter = null;
+            if (barrioPopup) { map.closePopup(barrioPopup); barrioPopup = null; }
             renderSectoresMap();
 
             const feat = comunasFeatures.find(f => getComunaNum(f) === num);
