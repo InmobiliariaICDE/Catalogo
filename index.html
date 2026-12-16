@@ -7651,7 +7651,7 @@ font-weight: 500;
       window.toggleSectorIdx = function(zona) {
         if (typeof filtros === 'undefined') return;
         const cur = Array.isArray(filtros['Zona']) ? filtros['Zona'] : [];
-        const next = (cur.length === 1 && cur[0] === zona) ? [] : [zona];
+        const next = cur.includes(zona) ? cur.filter(z => z !== zona) : [...cur, zona];
         filtros['Zona'] = next;
         document.querySelectorAll('.sec-btn-idx').forEach(b => b.classList.toggle('active', next.includes(b.dataset.zona)));
         if (typeof window.setZonaFiltroBar === 'function') {
