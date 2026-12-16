@@ -7654,8 +7654,12 @@ font-weight: 500;
         const next = (cur.length === 1 && cur[0] === zona) ? [] : [zona];
         filtros['Zona'] = next;
         document.querySelectorAll('.sec-btn-idx').forEach(b => b.classList.toggle('active', next.includes(b.dataset.zona)));
-        if (typeof actualizarFiltrosIndependientes === 'function') actualizarFiltrosIndependientes();
-        if (typeof aplicarFiltros === 'function') aplicarFiltros();
+        if (typeof window.setZonaFiltroBar === 'function') {
+          window.setZonaFiltroBar(next);
+        } else {
+          if (typeof actualizarFiltrosIndependientes === 'function') actualizarFiltrosIndependientes();
+          if (typeof aplicarFiltros === 'function') aplicarFiltros();
+        }
       };
     </script>
 
@@ -8999,6 +9003,9 @@ font-weight: 500;
                 const clave = claveFiltro[campo];
                 if (clave) {
                     filtros[clave] = sel[campo].slice();
+                    if (clave === 'Zona') {
+                        document.querySelectorAll('.sec-btn-idx').forEach(b => b.classList.toggle('active', filtros['Zona'].includes(b.dataset.zona)));
+                    }
                     aplicarFiltros();
                 }
             }
@@ -9110,6 +9117,22 @@ font-weight: 500;
             function refreshLimpiar() {
                 btnLimpiarNueva?.classList.toggle('fn-activo', anyActive());
             }
+            window.setZonaFiltroBar = function (zonas) {
+                sel['Zona'] = Array.isArray(zonas) ? zonas.slice() : [];
+                const filtroEl = document.querySelector('.filtros-wrapper.solo-desktop .filtro-nuevo[data-campo="Zona"]');
+                if (filtroEl) {
+                    filtroEl.querySelectorAll('.fn-option').forEach(o => {
+                        const on = sel['Zona'].includes(o.dataset.val);
+                        o.classList.toggle('fn-selected', on);
+                        const c = o.querySelector('.fn-chk');
+                        if (c) c.textContent = on ? '✓' : '';
+                    });
+                    renderHead(filtroEl);
+                }
+                sincronizarSelect('Zona');
+                actualizarConteos();
+                refreshLimpiar();
+            };
 
             btnLimpiarNueva?.addEventListener('click', () => {
                 Object.keys(sel).forEach(k => sel[k] = []);
