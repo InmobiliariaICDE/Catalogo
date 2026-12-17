@@ -12258,6 +12258,7 @@ document.head.appendChild(schemaScript);
                             <div id="agendarListaFavsDetalle" style="display:${keepListOpen ? 'flex' : 'none'};flex-direction:column;gap:6px;max-height:165px;overflow-y:auto;margin-bottom:10px;padding-right:2px;">
                                 ${itemsDetalleHtml}
                             </div>
+                            <div id="agendarAlertaMax5Favs" style="display:none;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.55);color:#fde68a;border-radius:9px;padding:8px 10px;font-size:11.5px;font-weight:600;line-height:1.4;margin-bottom:9px;"></div>
                             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                                 <button type="button" id="btnIncluirFavsAgendar" class="btn-incluir-favs-pulse" style="flex:1;min-width:170px;padding:8px 12px;border-radius:10px;background:linear-gradient(135deg,#ec4899,#db2777);border:none;color:#ffffff;font-size:12px;font-weight:800;cursor:pointer;">
                                     ✨ Incluir todos (${total} inmuebles)
@@ -12302,6 +12303,27 @@ document.head.appendChild(schemaScript);
 
                         document.getElementById("btnIncluirFavsAgendar")?.addEventListener("click", () => {
                             const todosCods = [codActual, ...favsOtros];
+                            if (todosCods.length > 5) {
+                                const alertEl = document.getElementById("agendarAlertaMax5Favs");
+                                if (alertEl) {
+                                    alertEl.innerHTML = `⚠️ Se permite un <strong>máximo de 5 inmuebles</strong> por visita (serían ${todosCods.length}). Depura tu lista de favoritos para continuar.`;
+                                    alertEl.style.display = "block";
+                                }
+                                if (typeof abrirFavDrawer === "function") {
+                                    const bd = document.getElementById("favDrawerBackdrop");
+                                    const dr = document.getElementById("favDrawer");
+                                    if (bd) bd.style.zIndex = "100000";
+                                    if (dr) dr.style.zIndex = "100001";
+                                    abrirFavDrawer();
+                                    if (typeof mostrarAlertaMax5EnDrawer === "function") {
+                                        mostrarAlertaMax5EnDrawer(todosCods.length, 4);
+                                    }
+                                } else {
+                                    const listEl = document.getElementById("agendarListaFavsDetalle");
+                                    if (listEl) listEl.style.display = "flex";
+                                }
+                                return;
+                            }
                             try {
                                 localStorage.setItem("icde_favoritos", JSON.stringify(todosCods));
                                 if (typeof actualizarUIFavoritos === "function") actualizarUIFavoritos();
@@ -14849,6 +14871,12 @@ function agendarVisitaFavs() {
     var favs = getFavs();
     if (favs.length === 0) return;
 
+    if (favs.length > 5) {
+        if (typeof abrirFavDrawer === 'function') abrirFavDrawer();
+        mostrarAlertaMax5EnDrawer(favs.length, 5);
+        return;
+    }
+
     var datosRef = (typeof datos !== 'undefined') ? datos : [];
     var lineas = favs.map(function(cod) {
         var prop = datosRef.find(function(d) { return String(d['Código'] || '').trim() === String(cod).trim(); });
@@ -14873,6 +14901,19 @@ function agendarVisitaFavs() {
     if (typeof abrirModalAgendarVisita === 'function') {
         abrirModalAgendarVisita(objetoFavs);
     }
+}
+
+function mostrarAlertaMax5EnDrawer(totalActual, maxPermitidoEnLista) {
+    var listaEl = document.getElementById('favDrawerLista');
+    if (!listaEl) return;
+    var oldAlert = document.getElementById('favDrawerMax5Alert');
+    if (oldAlert) oldAlert.remove();
+    var sobrantes = Math.max(1, totalActual - 5);
+    var div = document.createElement('div');
+    div.id = 'favDrawerMax5Alert';
+    div.style.cssText = 'background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.55);color:#fde68a;border-radius:10px;padding:10px 12px;font-size:12px;font-weight:600;line-height:1.45;margin-bottom:10px;';
+    div.innerHTML = '⚠️ <strong>Máximo 5 inmuebles por visita:</strong> con esta selección serían ' + totalActual + '. Quita al menos <strong>' + sobrantes + '</strong> de tu lista para agendar.' + (maxPermitidoEnLista === 4 ? ' (Mínimo deja 4 en favoritos si vas a incluir el inmueble actual).' : '');
+    listaEl.insertBefore(div, listaEl.firstChild);
 }
 
 // ── LISTA DE FAVORITOS (DRAWER) ──
