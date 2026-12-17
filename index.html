@@ -8017,6 +8017,9 @@ font-weight: 500;
                 
                 <!-- PASO 1: Datos Personales (Nombre y WhatsApp) -->
                 <div class="agendar-step-content active" data-step="1">
+                    <!-- Banner sugerencia Temu-style para incluir Favoritos -->
+                    <div id="agendarSugerenciaFavsBanner" style="display:none; background:linear-gradient(135deg, rgba(212,168,75,0.16) 0%, rgba(231,76,111,0.12) 100%); border:1px solid rgba(212,168,75,0.5); border-radius:14px; padding:12px 14px; margin-bottom:4px;"></div>
+
                     <!-- Campo 1: Nombre completo -->
                     <div class="form-group-agendar">
                         <label for="agendarNombreInput" class="form-label-agendar">
@@ -12131,6 +12134,88 @@ document.head.appendChild(schemaScript);
                         return '';
                     }
 
+                    function evaluarSugerenciaFavoritos(inmueble) {
+                        const banner = document.getElementById("agendarSugerenciaFavsBanner");
+                        if (!banner) return;
+                        banner.style.display = "none";
+                        banner.innerHTML = "";
+                        if (!inmueble || inmueble.esFavoritos) return;
+
+                        let favs = [];
+                        try {
+                            favs = (typeof getFavs === "function") ? getFavs() : JSON.parse(localStorage.getItem("icde_favoritos") || "[]");
+                        } catch (e) { favs = []; }
+                        favs = (Array.isArray(favs) ? favs : []).map(c => String(c || "").trim()).filter(Boolean);
+
+                        const codActual = String(inmueble["Código"] || inmueble.Codigo || "").trim();
+                        if (!codActual || favs.length === 0 || favs.includes(codActual)) return;
+
+                        const listaProps = (typeof datos !== "undefined" && Array.isArray(datos))
+                            ? datos
+                            : ((typeof inmueblesData !== "undefined" && Array.isArray(inmueblesData)) ? inmueblesData : []);
+
+                        const thumbsHtml = favs.slice(0, 3).map(cod => {
+                            const p = listaProps.find(d => String(d["Código"] || d.Codigo || "").trim() === cod);
+                            const img = p ? obtenerImagenPrincipalInmueble(p) : "";
+                            return img
+                                ? `<img src="${img}" alt="Cód. ${cod}" style="width:28px;height:28px;border-radius:6px;object-fit:cover;border:1px solid rgba(212,168,75,0.55);flex-shrink:0;">`
+                                : `<span style="width:28px;height:28px;border-radius:6px;background:rgba(255,255,255,0.08);border:1px solid rgba(212,168,75,0.4);display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#d4a84b;font-weight:700;flex-shrink:0;">${cod}</span>`;
+                        }).join("");
+                        const extraBadge = favs.length > 3 ? `<span style="font-size:11px;color:#f5d076;font-weight:700;margin-left:2px;">+${favs.length - 3}</span>` : "";
+
+                        const total = favs.length + 1;
+                        const labelFavs = favs.length === 1 ? "1 inmueble en Favoritos" : `${favs.length} inmuebles en Favoritos`;
+
+                        banner.innerHTML = `
+                            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+                                <div style="font-size:12.5px;font-weight:800;color:#fef08a;display:flex;align-items:center;gap:5px;">
+                                    <span style="color:#e74c6f;">♥</span> ¡Tienes ${labelFavs}!
+                                </div>
+                                <div style="display:flex;align-items:center;gap:4px;">${thumbsHtml}${extraBadge}</div>
+                            </div>
+                            <div style="font-size:11.5px;color:#e5e7eb;line-height:1.45;margin:6px 0 10px;">
+                                ¿Quieres incluirlos en esta misma visita para llenar tus datos <strong style="color:#fff;">una sola vez</strong>?
+                            </div>
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <button type="button" id="btnIncluirFavsAgendar" style="flex:1;min-width:170px;padding:8px 12px;border-radius:10px;background:linear-gradient(135deg,#d4a84b,#b4822c);border:none;color:#0d0d10;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 3px 12px rgba(212,168,75,0.35);">
+                                    ✨ Incluir todos (${total} inmuebles)
+                                </button>
+                                <button type="button" id="btnOmitirFavsAgendar" style="padding:8px 12px;border-radius:10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);color:#cbd5e1;font-size:11.5px;font-weight:600;cursor:pointer;">
+                                    Solo este
+                                </button>
+                            </div>
+                        `;
+                        banner.style.display = "block";
+
+                        document.getElementById("btnOmitirFavsAgendar")?.addEventListener("click", () => {
+                            banner.style.display = "none";
+                        });
+
+                        document.getElementById("btnIncluirFavsAgendar")?.addEventListener("click", () => {
+                            const todosCods = [codActual, ...favs];
+                            try {
+                                localStorage.setItem("icde_favoritos", JSON.stringify(todosCods));
+                                if (typeof actualizarUIFavoritos === "function") actualizarUIFavoritos();
+                                if (typeof renderFavPanel === "function") renderFavPanel();
+                            } catch (e) {}
+
+                            inmuebleAgendarActual = {
+                                esFavoritos: true,
+                                favs: todosCods
+                            };
+
+                            const tagNombre = document.getElementById("agendarInmuebleNombre");
+                            if (tagNombre) {
+                                tagNombre.style.display = "flex";
+                                tagNombre.style.alignItems = "center";
+                                tagNombre.style.gap = "10px";
+                                tagNombre.style.width = "100%";
+                                tagNombre.innerHTML = `<span style="font-size:18px;flex-shrink:0;">📍</span> <div class="agendar-inmueble-text"><strong>${todosCods.length} Propiedades Seleccionadas</strong> <span style="font-size:11.5px;color:#9ca3af;">(Códs. ${todosCods.join(", ")})</span></div>`;
+                            }
+                            banner.style.display = "none";
+                        });
+                    }
+
                     function abrirModalAgendarVisita(inmueble) {
                         if (!inmueble) {
                             const codigo = document.getElementById("modalCodigo")?.textContent?.trim();
@@ -12169,6 +12254,9 @@ document.head.appendChild(schemaScript);
                             tagNombre.style.width = "100%";
                             tagNombre.innerHTML = `<span style="font-size:18px;flex-shrink:0;">📍</span> <div class="agendar-inmueble-text"><strong>Inmueble ICDE</strong></div>`;
                         }
+
+                        // Sugerir incluir favoritos si la propiedad actual no está en favoritos
+                        evaluarSugerenciaFavoritos(inmueble);
 
                         // Limpiar / resetear form
                         metodosPagoSeleccionados.clear();
