@@ -4136,24 +4136,10 @@ function formatearPrecio(valor) {
                             `;
                         }).join("");
 
-                        const MAX_PROPS_VISITA = 5;
                         const total = favsOtros.length + 1;
-                        const excedeLimite = total > MAX_PROPS_VISITA;
                         const labelFavs = yaEstabaEnFavs
                             ? (favsOtros.length === 1 ? "1 inmueble más en Favoritos" : `${favsOtros.length} inmuebles más en Favoritos`)
                             : (favsOtros.length === 1 ? "1 inmueble en Favoritos" : `${favsOtros.length} inmuebles en Favoritos`);
-
-                        const descSug = excedeLimite
-                            ? `Puedes agendar <strong style="color:#fef08a;">máximo ${MAX_PROPS_VISITA} propiedades por visita</strong> (con esta serían ${total}). Depura tus favoritos con <strong>👁 Ver</strong> para incluirlos, o agenda solo este.`
-                            : `¿Quieres incluirlos en esta misma visita para llenar tus datos <strong style="color:#fff;">una sola vez</strong>?`;
-
-                        const btnAccionHtml = excedeLimite
-                            ? `<button type="button" id="btnDepurarFavsLim" class="btn-incluir-favs-pulse" style="flex:1;min-width:170px;padding:8px 12px;border-radius:10px;background:linear-gradient(135deg,#22c55e,#16a34a);border:none;color:#ffffff;font-size:12px;font-weight:800;cursor:pointer;">
-                                    👁 Elegir máx. ${MAX_PROPS_VISITA} en Favoritos
-                               </button>`
-                            : `<button type="button" id="btnIncluirFavsAgendar" class="btn-incluir-favs-pulse" style="flex:1;min-width:170px;padding:8px 12px;border-radius:10px;background:linear-gradient(135deg,#22c55e,#16a34a);border:none;color:#ffffff;font-size:12px;font-weight:800;cursor:pointer;">
-                                    ✨ Incluir todos (${total} inmuebles)
-                               </button>`;
 
                         banner.innerHTML = `
                             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -4168,13 +4154,15 @@ function formatearPrecio(valor) {
                                 </div>
                             </div>
                             <div style="font-size:11.5px;color:#e5e7eb;line-height:1.45;margin:6px 0 10px;">
-                                ${descSug}
+                                ¿Quieres incluirlos en esta misma visita para llenar tus datos <strong style="color:#fff;">una sola vez</strong>?
                             </div>
                             <div id="agendarListaFavsDetalle" style="display:${keepListOpen ? 'flex' : 'none'};flex-direction:column;gap:6px;max-height:165px;overflow-y:auto;margin-bottom:10px;padding-right:2px;">
                                 ${itemsDetalleHtml}
                             </div>
                             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                ${btnAccionHtml}
+                                <button type="button" id="btnIncluirFavsAgendar" class="btn-incluir-favs-pulse" style="flex:1;min-width:170px;padding:8px 12px;border-radius:10px;background:linear-gradient(135deg,#ec4899,#db2777);border:none;color:#ffffff;font-size:12px;font-weight:800;cursor:pointer;">
+                                    ✨ Incluir todos (${total} inmuebles)
+                                </button>
                                 <button type="button" id="btnOmitirFavsAgendar" style="padding:8px 12px;border-radius:10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);color:#cbd5e1;font-size:11.5px;font-weight:600;cursor:pointer;">
                                     Solo este
                                 </button>
@@ -4182,14 +4170,11 @@ function formatearPrecio(valor) {
                         `;
                         banner.style.display = "block";
 
-                        const abrirVerFavs = () => {
+                        document.getElementById("btnToggleListaFavsSug")?.addEventListener("click", () => {
                             const listEl = document.getElementById("agendarListaFavsDetalle");
                             if (!listEl) return;
                             listEl.style.display = listEl.style.display === "none" ? "flex" : "none";
-                        };
-
-                        document.getElementById("btnToggleListaFavsSug")?.addEventListener("click", abrirVerFavs);
-                        document.getElementById("btnDepurarFavsLim")?.addEventListener("click", abrirVerFavs);
+                        });
 
                         banner.querySelectorAll(".btn-quitar-fav-sug").forEach(btn => {
                             btn.addEventListener("click", () => {
@@ -4383,10 +4368,6 @@ function formatearPrecio(valor) {
 
                     function procesarYEnviarAgendamientoWA() {
                         if (!validarFormularioAgendar()) return;
-                        if (inmuebleAgendarActual && inmuebleAgendarActual.esFavoritos && Array.isArray(inmuebleAgendarActual.favs) && inmuebleAgendarActual.favs.length > 5) {
-                            alert("Puedes agendar máximo 5 propiedades por visita.");
-                            return;
-                        }
 
                         const nombreInput = document.getElementById("agendarNombreInput");
                         const phoneInput = document.getElementById("agendarPhoneInput");
