@@ -4142,19 +4142,19 @@ function formatearPrecio(valor) {
                             : (favsOtros.length === 1 ? "1 inmueble en Favoritos" : `${favsOtros.length} inmuebles en Favoritos`);
 
                         banner.innerHTML = `
-                            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
                                 <div style="font-size:12.5px;font-weight:800;color:#fef08a;display:flex;align-items:center;gap:5px;">
                                     <span style="color:#e74c6f;">♥</span> ¡Tienes ${labelFavs}!
                                 </div>
-                                <div style="display:flex;align-items:center;gap:4px;">${thumbsHtml}${extraBadge}</div>
+                                <div style="display:flex;align-items:center;gap:6px;">
+                                    <button type="button" id="btnToggleListaFavsSug" style="padding:4px 9px;border-radius:7px;background:rgba(212,168,75,0.16);border:1px solid rgba(212,168,75,0.5);color:#fef08a;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;flex-shrink:0;" title="Ver y depurar favoritos">
+                                        👁 Ver
+                                    </button>
+                                    <div style="display:flex;align-items:center;gap:4px;">${thumbsHtml}${extraBadge}</div>
+                                </div>
                             </div>
-                            <div style="font-size:11.5px;color:#e5e7eb;line-height:1.45;margin:6px 0 8px;">
+                            <div style="font-size:11.5px;color:#e5e7eb;line-height:1.45;margin:6px 0 10px;">
                                 ¿Quieres incluirlos en esta misma visita para llenar tus datos <strong style="color:#fff;">una sola vez</strong>?
-                            </div>
-                            <div style="margin-bottom:9px;">
-                                <button type="button" id="btnToggleListaFavsSug" style="background:none;border:none;padding:0;color:#f5d076;font-size:11.5px;font-weight:700;cursor:pointer;text-decoration:underline;display:inline-flex;align-items:center;gap:4px;">
-                                    👁 ${keepListOpen ? 'Ocultar listado de favoritos' : 'Ver y depurar listado de favoritos'}
-                                </button>
                             </div>
                             <div id="agendarListaFavsDetalle" style="display:${keepListOpen ? 'flex' : 'none'};flex-direction:column;gap:6px;max-height:165px;overflow-y:auto;margin-bottom:10px;padding-right:2px;">
                                 ${itemsDetalleHtml}
@@ -4172,11 +4172,8 @@ function formatearPrecio(valor) {
 
                         document.getElementById("btnToggleListaFavsSug")?.addEventListener("click", () => {
                             const listEl = document.getElementById("agendarListaFavsDetalle");
-                            const btnEl = document.getElementById("btnToggleListaFavsSug");
-                            if (!listEl || !btnEl) return;
-                            const isHidden = listEl.style.display === "none";
-                            listEl.style.display = isHidden ? "flex" : "none";
-                            btnEl.textContent = isHidden ? "👁 Ocultar listado de favoritos" : "👁 Ver y depurar listado de favoritos";
+                            if (!listEl) return;
+                            listEl.style.display = listEl.style.display === "none" ? "flex" : "none";
                         });
 
                         banner.querySelectorAll(".btn-quitar-fav-sug").forEach(btn => {
