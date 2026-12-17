@@ -1251,6 +1251,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             .fn-option.fn-selected, .fn-option.fn-sel {   color: var(--icde-gold-light);  }
             .fn-option.fn-zero {  opacity: .35;   pointer-events: none;  }
             .fn-option.fn-opt-1erpiso { border-bottom: 1px solid rgba(212,168,75,.22); margin-bottom: 4px; padding-bottom: 11px; }
+            .fn-option.fn-opt-1erpiso.fn-hidden-1erpiso { display: none; }
 
         .fn-chk {
             width: 14px;        height: 14px;            flex-shrink: 0;
@@ -8915,17 +8916,24 @@ font-weight: 500;
          JS NUEVA BARRA DE FILTROS HERO
     ═══════════════════════════════════════════════ -->
     <script>
-        window.HAB_1ER_PISO_VAL = 'En 1er piso';
+        window.HAB_1ER_PISO_VAL = 'Con habitación en 1er piso';
         window.tieneHab1erPiso = function (d) {
             const v = Number(d['Habitacion en 1er piso'] ?? d['Habitación en 1er piso'] ?? 0);
             return !isNaN(v) && v > 0;
         };
-        window.matchHabitaciones = function (d, selHabs) {
-            if (!selHabs || selHabs.length === 0) return true;
-            if (selHabs.includes(window.HAB_1ER_PISO_VAL) && !window.tieneHab1erPiso(d)) return false;
-            const nums = selHabs.filter(v => v !== window.HAB_1ER_PISO_VAL);
+        window.tienePisos2OMas = function (selPisos) {
+            if (!Array.isArray(selPisos)) return false;
+            return selPisos.some(v => {
+                const n = Number(v);
+                return !isNaN(n) && n >= 2;
+            });
+        };
+        window.matchPisos = function (d, selPisos) {
+            if (!selPisos || selPisos.length === 0) return true;
+            if (selPisos.includes(window.HAB_1ER_PISO_VAL) && !window.tieneHab1erPiso(d)) return false;
+            const nums = selPisos.filter(v => v !== window.HAB_1ER_PISO_VAL);
             if (nums.length === 0) return true;
-            const val = String(d['Habitaciones'] ?? '').trim().toLowerCase();
+            const val = String(d['Pisos'] ?? '').trim().toLowerCase();
             return nums.some(f => String(f).trim().toLowerCase() === val);
         };
 
@@ -8969,17 +8977,17 @@ font-weight: 500;
                     let vals = [...new Set(datos.map(d => String(d[campo] ?? '')).filter(v => v && v !== 'undefined'))];
                     if (['Habitaciones', 'Garaje', 'Pisos'].includes(campo)) {
                         vals = vals.map(v => Number(v)).filter(v => !isNaN(v)).sort((a, b) => a - b).map(v => String(v));
-                        if (campo === 'Habitaciones') vals.unshift(window.HAB_1ER_PISO_VAL);
+                        if (campo === 'Pisos') vals.unshift(window.HAB_1ER_PISO_VAL);
                     } else {
                         vals = vals.sort();
                     }
 
                     dropEl.innerHTML = vals.map(v => {
-                        const es1erPiso = campo === 'Habitaciones' && v === window.HAB_1ER_PISO_VAL;
+                        const es1erPiso = campo === 'Pisos' && v === window.HAB_1ER_PISO_VAL;
                         const count = es1erPiso
                             ? datos.filter(d => window.tieneHab1erPiso(d)).length
                             : datos.filter(d => String(d[campo]) === v).length;
-                        return `<div class="fn-option${es1erPiso ? ' fn-opt-1erpiso' : ''}" data-val="${v}">
+                        return `<div class="fn-option${es1erPiso ? ' fn-opt-1erpiso fn-hidden-1erpiso' : ''}" data-val="${v}">
                                                 <span class="fn-chk"></span>${v}<span class="fn-count">(${count})</span>
                                             </div>`;
                     }).join('');
@@ -8997,6 +9005,14 @@ font-weight: 500;
                                 opt.classList.add('fn-selected');
                                 opt.querySelector('.fn-chk').textContent = '';
                                 sel[campo] = [...sel[campo], val];
+                            }
+                            if (campo === 'Pisos' && !window.tienePisos2OMas(sel['Pisos']) && sel['Pisos'].includes(window.HAB_1ER_PISO_VAL)) {
+                                sel['Pisos'] = sel['Pisos'].filter(v => v !== window.HAB_1ER_PISO_VAL);
+                                const opt1 = dropEl.querySelector('.fn-opt-1erpiso');
+                                if (opt1) {
+                                    opt1.classList.remove('fn-selected');
+                                    const c1 = opt1.querySelector('.fn-chk'); if (c1) c1.textContent = '';
+                                }
                             }
                             sincronizarSelect(campo);
                             renderHead(document.querySelector(`.filtros-wrapper.solo-desktop .filtro-nuevo[data-campo="${campo}"]`));
@@ -9039,7 +9055,7 @@ font-weight: 500;
                         return Object.keys(MAPA).every(c => {
                             if (c === campo) return true;
                             if (!sel[c] || sel[c].length === 0) return true;
-                            if (c === 'Habitaciones') return window.matchHabitaciones(d, sel[c]);
+                            if (c === 'Pisos') return window.matchPisos(d, sel[c]);
                             return sel[c].includes(String(d[c] ?? ''));
                         });
                     });
@@ -9049,9 +9065,16 @@ font-weight: 500;
 
                     dropEl.querySelectorAll('.fn-option').forEach(opt => {
                         const val = opt.dataset.val;
-                        const count = (campo === 'Habitaciones' && val === window.HAB_1ER_PISO_VAL)
-                            ? subset.filter(d => window.tieneHab1erPiso(d)).length
-                            : subset.filter(d => String(d[campo] ?? '') === val).length;
+                        let count;
+                        if (campo === 'Pisos' && val === window.HAB_1ER_PISO_VAL) {
+                            const mostrar1erPiso = window.tienePisos2OMas(sel['Pisos']);
+                            opt.classList.toggle('fn-hidden-1erpiso', !mostrar1erPiso);
+                            const pisosNums = (sel['Pisos'] || []).filter(v => v !== window.HAB_1ER_PISO_VAL);
+                            const base1erPiso = pisosNums.length ? subset.filter(d => pisosNums.includes(String(d['Pisos'] ?? ''))) : subset;
+                            count = base1erPiso.filter(d => window.tieneHab1erPiso(d)).length;
+                        } else {
+                            count = subset.filter(d => String(d[campo] ?? '') === val).length;
+                        }
                         const countEl = opt.querySelector('.fn-count');
                         if (countEl) countEl.textContent = `(${count})`;
                         opt.classList.toggle('fn-zero', count === 0 && !opt.classList.contains('fn-selected'));
@@ -9108,6 +9131,14 @@ font-weight: 500;
                         const c = o.querySelector('.fn-chk'); if (c) c.textContent = '';
                     }
                 });
+                if (campo === 'Pisos' && !window.tienePisos2OMas(sel['Pisos']) && sel['Pisos'].includes(window.HAB_1ER_PISO_VAL)) {
+                    sel['Pisos'] = sel['Pisos'].filter(v => v !== window.HAB_1ER_PISO_VAL);
+                    const opt1 = filtroEl?.querySelector('.fn-opt-1erpiso');
+                    if (opt1) {
+                        opt1.classList.remove('fn-selected');
+                        const c1 = opt1.querySelector('.fn-chk'); if (c1) c1.textContent = '';
+                    }
+                }
                 sincronizarSelect(campo);
                 renderHead(filtroEl);
                 actualizarConteos();
@@ -10285,9 +10316,9 @@ font-weight: 500;
                             if (!filtroIncluye(String(d["Estrato"]), filtros["Estrato"])) return false;
                             if (!filtroIncluye(d["Barrio"], filtros["Barrio"])) return false;
                             if (!filtroIncluye(d["Conjunto"], filtros["Conjunto"])) return false;
-                            if (!window.matchHabitaciones(d, filtros["Habitaciones"])) return false;
+                            if (!filtroIncluye(String(d["Habitaciones"]), filtros["Habitaciones"])) return false;
                             if (!filtroIncluye(String(d["Garaje"]), filtros["Garaje"])) return false;
-                            if (!filtroIncluye(String(d["Pisos"]), filtros["Pisos"])) return false;
+                            if (!window.matchPisos(d, filtros["Pisos"])) return false;
                             if (!filtroIncluye(d["Ubicación"], filtros["Ubicación"])) return false;
                             if (!filtroIncluye(d["Piscina"], filtros["Piscina"])) return false;
                             if (!filtroIncluye(d["Cocina"], filtros["Cocina"])) return false;
@@ -13661,15 +13692,15 @@ sizePct: 70
                                 let vals = [...new Set(datos.map(d => String(d[clave] ?? '')).filter(v => v && v !== 'undefined' && v !== ''))];
                                 if (['Habitaciones','Garaje','Pisos'].includes(clave)) {
                                     vals = vals.map(Number).filter(v => !isNaN(v)).sort((a,b) => a-b).map(String);
-                                    if (clave === 'Habitaciones') vals.unshift(window.HAB_1ER_PISO_VAL);
+                                    if (clave === 'Pisos') vals.unshift(window.HAB_1ER_PISO_VAL);
                                 } else { vals = vals.sort(); }
 
                                 drop.innerHTML = vals.map(v => {
-                                    const es1erPiso = clave === 'Habitaciones' && v === window.HAB_1ER_PISO_VAL;
+                                    const es1erPiso = clave === 'Pisos' && v === window.HAB_1ER_PISO_VAL;
                                     const count = es1erPiso
                                         ? datos.filter(d => window.tieneHab1erPiso(d)).length
                                         : datos.filter(d => String(d[clave]) === v).length;
-                                    return `<div class="fn-option${es1erPiso ? ' fn-opt-1erpiso' : ''}" data-val="${v}">
+                                    return `<div class="fn-option${es1erPiso ? ' fn-opt-1erpiso fn-hidden-1erpiso' : ''}" data-val="${v}">
                                         <span class="fn-chk"></span>${v}<span class="fn-count">(${count})</span>
                                     </div>`;
                                 }).join('');
@@ -13689,6 +13720,10 @@ sizePct: 70
                                         if (idx === -1) selMovil[clave].push(val);
                                         else selMovil[clave].splice(idx, 1);
                                         opt.classList.toggle('fn-sel');
+                                        if (clave === 'Pisos' && !window.tienePisos2OMas(selMovil['Pisos']) && selMovil['Pisos'].includes(window.HAB_1ER_PISO_VAL)) {
+                                            selMovil['Pisos'] = selMovil['Pisos'].filter(v => v !== window.HAB_1ER_PISO_VAL);
+                                            drop.querySelector('.fn-opt-1erpiso')?.classList.remove('fn-sel');
+                                        }
                                         // Actualizar label
                                         const head = drop.closest('.filtro-nuevo')?.querySelector('.fn-lbl');
                                         if (head) {
@@ -13700,6 +13735,7 @@ sizePct: 70
                                         aplicarFiltros();
                                         actualizarPill();
                                         actualizarLimpiarBtn();
+                                        if (clave === 'Pisos') actualizarDropInline(drop.closest('.filtro-nuevo'));
                                     });
                                 });
                             });
@@ -13723,15 +13759,22 @@ sizePct: 70
                                         Object.keys(filtros).every(c => {
                                             if (c === campo) return true;
                                             if (!filtros[c] || filtros[c].length === 0) return true;
-                                            if (c === 'Habitaciones') return window.matchHabitaciones(d, filtros[c]);
+                                            if (c === 'Pisos') return window.matchPisos(d, filtros[c]);
                                             return filtros[c].includes(String(d[c] ?? ''));
                                         })
                                     );
                                     drop.querySelectorAll('.fn-option').forEach(opt => {
                                         const val = opt.dataset.val;
-                                        const count = (campo === 'Habitaciones' && val === window.HAB_1ER_PISO_VAL)
-                                            ? subset.filter(d => window.tieneHab1erPiso(d)).length
-                                            : subset.filter(d => String(d[campo] ?? '') === val).length;
+                                        let count;
+                                        if (campo === 'Pisos' && val === window.HAB_1ER_PISO_VAL) {
+                                            const mostrar1erPiso = window.tienePisos2OMas(selMovil['Pisos']);
+                                            opt.classList.toggle('fn-hidden-1erpiso', !mostrar1erPiso);
+                                            const pisosNums = (selMovil['Pisos'] || []).filter(v => v !== window.HAB_1ER_PISO_VAL);
+                                            const base1erPiso = pisosNums.length ? subset.filter(d => pisosNums.includes(String(d['Pisos'] ?? ''))) : subset;
+                                            count = base1erPiso.filter(d => window.tieneHab1erPiso(d)).length;
+                                        } else {
+                                            count = subset.filter(d => String(d[campo] ?? '') === val).length;
+                                        }
                                         const countEl = opt.querySelector('.fn-count');
                                         if (countEl) countEl.textContent = `(${count})`;
                                         opt.classList.toggle('fn-zero', count === 0 && !opt.classList.contains('fn-sel'));
@@ -13810,6 +13853,7 @@ sizePct: 70
                                 const lbl = el.querySelector('.fn-lbl');
                                 if (lbl && labels[campo]) lbl.textContent = labels[campo];
                                 el.querySelectorAll('.fn-option.fn-sel').forEach(o => o.classList.remove('fn-sel'));
+                                el.querySelectorAll('.fn-opt-1erpiso').forEach(o => o.classList.add('fn-hidden-1erpiso'));
                                 el.classList.remove('fn-open');
                             });
                             aplicarFiltros();
