@@ -4084,7 +4084,7 @@ function formatearPrecio(valor) {
                         `;
                     }
 
-                    function evaluarSugerenciaFavoritos(inmueble) {
+                    function evaluarSugerenciaFavoritos(inmueble, keepListOpen) {
                         const banner = document.getElementById("agendarSugerenciaFavsBanner");
                         if (!banner) return;
                         banner.style.display = "none";
@@ -4113,6 +4113,27 @@ function formatearPrecio(valor) {
                         }).join("");
                         const extraBadge = favs.length > 3 ? `<span style="font-size:11px;color:#f5d076;font-weight:700;margin-left:2px;">+${favs.length - 3}</span>` : "";
 
+                        const itemsDetalleHtml = favs.map(cod => {
+                            const p = listaProps.find(d => String(d["Código"] || d.Codigo || "").trim() === cod);
+                            const img = p ? (obtenerImagenPrincipalInmueble(p) || (typeof obtenerFotosInmueble === "function" ? (obtenerFotosInmueble(p)[0] || "") : "")) : "";
+                            const nom = p ? String(p["Nombre"] || "Inmueble").trim() : `Inmueble Cód. ${cod}`;
+                            const prcRaw = p ? p["Precio"] : "";
+                            const prc = prcRaw ? (typeof formatearPrecio === "function" ? formatearPrecio(prcRaw) : prcRaw) : "";
+                            const thumb = img
+                                ? `<img src="${img}" alt="${nom}" style="width:32px;height:32px;border-radius:6px;object-fit:cover;border:1px solid rgba(212,168,75,0.45);flex-shrink:0;">`
+                                : `<span style="width:32px;height:32px;border-radius:6px;background:rgba(255,255,255,0.08);display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#d4a84b;font-weight:700;flex-shrink:0;">${cod}</span>`;
+                            return `
+                                <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,0.32);border:1px solid rgba(255,255,255,0.08);">
+                                    ${thumb}
+                                    <div style="flex:1;min-width:0;">
+                                        <div style="font-size:11.5px;font-weight:700;color:#f3f4f6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${nom}</div>
+                                        <div style="font-size:10.5px;color:#9ca3af;">Cód. ${cod}${prc ? ` · ${prc}` : ''}</div>
+                                    </div>
+                                    <button type="button" class="btn-quitar-fav-sug" data-cod="${cod}" title="Quitar de favoritos" style="width:24px;height:24px;border-radius:6px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.35);color:#fca5a5;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;">✕</button>
+                                </div>
+                            `;
+                        }).join("");
+
                         const total = favs.length + 1;
                         const labelFavs = favs.length === 1 ? "1 inmueble en Favoritos" : `${favs.length} inmuebles en Favoritos`;
 
@@ -4123,8 +4144,16 @@ function formatearPrecio(valor) {
                                 </div>
                                 <div style="display:flex;align-items:center;gap:4px;">${thumbsHtml}${extraBadge}</div>
                             </div>
-                            <div style="font-size:11.5px;color:#e5e7eb;line-height:1.45;margin:6px 0 10px;">
+                            <div style="font-size:11.5px;color:#e5e7eb;line-height:1.45;margin:6px 0 8px;">
                                 ¿Quieres incluirlos en esta misma visita para llenar tus datos <strong style="color:#fff;">una sola vez</strong>?
+                            </div>
+                            <div style="margin-bottom:9px;">
+                                <button type="button" id="btnToggleListaFavsSug" style="background:none;border:none;padding:0;color:#f5d076;font-size:11.5px;font-weight:700;cursor:pointer;text-decoration:underline;display:inline-flex;align-items:center;gap:4px;">
+                                    👁 ${keepListOpen ? 'Ocultar listado de favoritos' : 'Ver y depurar listado de favoritos'}
+                                </button>
+                            </div>
+                            <div id="agendarListaFavsDetalle" style="display:${keepListOpen ? 'flex' : 'none'};flex-direction:column;gap:6px;max-height:165px;overflow-y:auto;margin-bottom:10px;padding-right:2px;">
+                                ${itemsDetalleHtml}
                             </div>
                             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                                 <button type="button" id="btnIncluirFavsAgendar" class="btn-incluir-favs-pulse" style="flex:1;min-width:170px;padding:8px 12px;border-radius:10px;background:linear-gradient(135deg,#22c55e,#16a34a);border:none;color:#ffffff;font-size:12px;font-weight:800;cursor:pointer;">
@@ -4136,6 +4165,26 @@ function formatearPrecio(valor) {
                             </div>
                         `;
                         banner.style.display = "block";
+
+                        document.getElementById("btnToggleListaFavsSug")?.addEventListener("click", () => {
+                            const listEl = document.getElementById("agendarListaFavsDetalle");
+                            const btnEl = document.getElementById("btnToggleListaFavsSug");
+                            if (!listEl || !btnEl) return;
+                            const isHidden = listEl.style.display === "none";
+                            listEl.style.display = isHidden ? "flex" : "none";
+                            btnEl.textContent = isHidden ? "👁 Ocultar listado de favoritos" : "👁 Ver y depurar listado de favoritos";
+                        });
+
+                        banner.querySelectorAll(".btn-quitar-fav-sug").forEach(btn => {
+                            btn.addEventListener("click", () => {
+                                const codRem = btn.getAttribute("data-cod");
+                                const nuevosFavs = favs.filter(c => c !== codRem);
+                                try {
+                                    localStorage.setItem("icde_favoritos", JSON.stringify(nuevosFavs));
+                                } catch (e) {}
+                                evaluarSugerenciaFavoritos(inmueble, true);
+                            });
+                        });
 
                         document.getElementById("btnOmitirFavsAgendar")?.addEventListener("click", () => {
                             banner.style.display = "none";
