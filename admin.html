@@ -741,6 +741,24 @@ select.estado-badge option, select.badge option { background:#18181b; color:#fff
 .fn-option.fn-sel .fn-chk::after{content:'\00D7';font-size:13px;font-weight:700;color:var(--icde-gold);line-height:1;}
 .fn-count{margin-left:auto;font-size:12px;color:rgba(180,180,180,.55);font-weight:400;}
 .fn-option.fn-sel .fn-count{color:rgba(212,168,75,.6);}
+.fn-option.fn-opt-1erpiso{
+  overflow: hidden;
+  max-height: 48px;
+  opacity: 1;
+  border-bottom: 1px solid rgba(212,168,75,0.22);
+  margin-bottom: 4px;
+  padding-bottom: 11px;
+  transition: max-height 0.28s ease, opacity 0.24s ease, padding-top 0.28s ease, padding-bottom 0.28s ease, margin-bottom 0.28s ease, border-bottom-width 0.28s ease;
+}
+.fn-option.fn-opt-1erpiso.fn-hidden-1erpiso{
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom-width: 0;
+  pointer-events: none;
+}
 
 /* ── Elementos dentro de .filtros-grid-nueva ── */
 .pc-buscar-input-wrap.fn-grid-search {
@@ -5449,22 +5467,14 @@ function filtrarProps(f, returnAllIfEmpty = true, incluirVirtuales = false){
     // 1. Categorías (Multi-select)
     if(f.tipoInmueble?.length && !f.tipoInmueble.some(v => norm(v) === norm(d['Tipo de inmueble']))) return false;
     if(f.zona?.length         && !f.zona.some(v => norm(v) === norm(d['Zona'])))                     return false;
-    if(f.habitaciones?.length) {
-      const hab1erSelected = f.habitaciones.some(v => norm(v).includes('1er') || norm(v).includes('primer'));
-      const habNums = f.habitaciones.filter(v => !(norm(v).includes('1er') || norm(v).includes('primer')));
-      if(hab1erSelected) {
-        const val1 = String(d['Habitacion en 1er piso'] || d['Habitación en 1er piso'] || "").trim();
-        const n1 = norm(val1);
-        const has1stFloor = (n1 === '1' || n1 === 'si' || n1 === 'sí' || (n1.length > 0 && n1 !== '0' && n1 !== 'no' && n1 !== 'false'));
-        if(!has1stFloor) return false;
-      }
-      if(habNums.length > 0) {
-        const dHab = String(d['Habitaciones'] || "").trim();
-        if(!habNums.includes(dHab)) return false;
-      }
-    }
+    if(f.habitaciones?.length && !f.habitaciones.includes(String(d['Habitaciones'] || "").trim())) return false;
     if(f.garaje?.length       && !f.garaje.includes(String(d['Garaje'] || "").trim()))             return false;
-    if(f.pisos?.length        && !f.pisos.includes(String(d['Pisos'] || "").trim()))               return false;
+    if(f.pisos?.length) {
+      const hab1erSelected = f.pisos.some(v => norm(v).includes('1er') || norm(v).includes('primer'));
+      const pisosNums = f.pisos.filter(v => !(norm(v).includes('1er') || norm(v).includes('primer')));
+      if(hab1erSelected && !adminTieneHab1erPiso(d)) return false;
+      if(pisosNums.length > 0 && !pisosNums.includes(String(d['Pisos'] || "").trim())) return false;
+    }
     if(f.ubicacion?.length    && !f.ubicacion.includes(String(d['Ubicación'] || "").trim()))       return false;
     if(f.via?.length          && !f.via.some(v => norm(v) === norm(d['Vía'] || d['Via'] || "")))    return false;
     if(f.reja?.length         && !f.reja.some(v => norm(v) === norm(d['Reja'] || d['Reja Antejardín'] || d['Reja antejardin'] || ""))) return false;
@@ -5770,7 +5780,7 @@ function fnPoblar(pfx, c){
 
   let vals = c.num ? getUniqueNums(c.campo) : getUniqueVals(c.campo);
   if(c.key === 'ubicacion') vals.sort((a,b) => String(b).localeCompare(String(a)));
-  if(c.key === 'habitaciones') vals.unshift('Habitación en 1er piso');
+  if(c.key === 'pisos') vals.unshift(ADMIN_HAB_1ER_PISO_VAL);
   
   // Para conteos dinámicos: filtramos ignorando el campo actual
   const stBase = JSON.parse(JSON.stringify(st));
@@ -5779,18 +5789,18 @@ function fnPoblar(pfx, c){
 
   drop.innerHTML = vals.map(v => {
     const nv = norm(v);
+    const es1erPiso = (c.key === 'pisos' && (nv.includes('1er') || nv.includes('primer')));
     let cnt = 0;
-    if(c.key === 'habitaciones' && (nv.includes('1er') || nv.includes('primer'))) {
-      cnt = subset.filter(d => {
-        const val1 = String(d['Habitacion en 1er piso'] || d['Habitación en 1er piso'] || "").trim();
-        const n1 = norm(val1);
-        return n1 === '1' || n1 === 'si' || n1 === 'sí' || (n1.length > 0 && n1 !== '0' && n1 !== 'no' && n1 !== 'false');
-      }).length;
+    if(es1erPiso) {
+      const pisosNums = (st.pisos || []).filter(x => !(norm(x).includes('1er') || norm(x).includes('primer')));
+      const base1er = pisosNums.length ? subset.filter(d => pisosNums.includes(String(d['Pisos'] || "").trim())) : subset;
+      cnt = base1er.filter(d => adminTieneHab1erPiso(d)).length;
     } else {
       cnt = subset.filter(d => norm(d[c.campo]) === nv).length;
     }
     const sel = (st[c.key]||[]).some(x => norm(x) === nv);
-    return `<div class="fn-option${sel?' fn-sel':''}${cnt===0 && !sel?' fn-zero':''}" data-v="${eq(v)}"
+    const hiddenCls = (es1erPiso && !adminTienePisos2OMas(st.pisos)) ? ' fn-hidden-1erpiso' : '';
+    return `<div class="fn-option${es1erPiso?' fn-opt-1erpiso':''}${hiddenCls}${sel?' fn-sel':''}${cnt===0 && !sel?' fn-zero':''}" data-v="${eq(v)}"
       onclick="fnToggle('${pfx}','${c.key}','${eq(v)}',this);event.stopPropagation()">
       <span class="fn-chk"></span>${v}<span class="fn-count">(${cnt})</span>
     </div>`;
@@ -5841,6 +5851,38 @@ function fnUpdateSliderTrack(pfx){
   fill.style.right = 'auto';
 }
 
+const ADMIN_HAB_1ER_PISO_VAL = 'Con habitación en 1er piso';
+function adminTieneHab1erPiso(d){
+  const val1 = String(d['Habitacion en 1er piso'] || d['Habitación en 1er piso'] || "").trim();
+  const n1 = norm(val1);
+  return n1 === '1' || n1 === 'si' || n1 === 'sí' || (n1.length > 0 && n1 !== '0' && n1 !== 'no' && n1 !== 'false');
+}
+function adminTienePisos2OMas(arr){
+  return Array.isArray(arr) && arr.some(v => { const n = Number(v); return !isNaN(n) && n >= 2; });
+}
+function adminSyncPisos1erPisoUI(pfx){
+  const st = getFSt(pfx);
+  const drop = document.getElementById(`fnD_${pfx}_pisos`);
+  const show = adminTienePisos2OMas(st.pisos);
+  if(!show && Array.isArray(st.pisos)){
+    st.pisos = st.pisos.filter(x => !(norm(x).includes('1er') || norm(x).includes('primer')));
+  }
+  const opt1 = drop?.querySelector('.fn-opt-1erpiso');
+  if(opt1){
+    if(!show) opt1.classList.remove('fn-sel');
+    opt1.classList.toggle('fn-hidden-1erpiso', !show);
+    const stBase = JSON.parse(JSON.stringify(st));
+    delete stBase.pisos;
+    const subset = filtrarProps(stBase, true);
+    const pisosNums = (st.pisos || []).filter(x => !(norm(x).includes('1er') || norm(x).includes('primer')));
+    const base1er = pisosNums.length ? subset.filter(d => pisosNums.includes(String(d['Pisos'] || "").trim())) : subset;
+    const cnt = base1er.filter(d => adminTieneHab1erPiso(d)).length;
+    const cntEl = opt1.querySelector('.fn-count');
+    if(cntEl) cntEl.textContent = `(${cnt})`;
+    opt1.classList.toggle('fn-zero', cnt === 0 && !opt1.classList.contains('fn-sel'));
+  }
+}
+
 /* Toggle de una opción */
 function fnToggle(pfx, key, val, el){
   const st = getFSt(pfx);
@@ -5854,6 +5896,7 @@ function fnToggle(pfx, key, val, el){
     st[key].push(val);
     if(el) el.classList.add('fn-sel');
   }
+  if(key === 'pisos') adminSyncPisos1erPisoUI(pfx);
   fnRenderHead(pfx, key);
   fnActualizarConteo(pfx);
   fnSincronizar(pfx);
@@ -5868,6 +5911,7 @@ function fnQuitarTag(pfx, key, val, e){
   document.querySelectorAll(`#fnD_${pfx}_${key} [data-v]`).forEach(o => {
     if(norm(o.getAttribute('data-v')) === nv) o.classList.remove('fn-sel');
   });
+  if(key === 'pisos') adminSyncPisos1erPisoUI(pfx);
   fnRenderHead(pfx, key);
   fnActualizarConteo(pfx);
   fnSincronizar(pfx);
