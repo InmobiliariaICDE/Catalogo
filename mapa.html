@@ -4098,22 +4098,24 @@ function formatearPrecio(valor) {
                         favs = (Array.isArray(favs) ? favs : []).map(c => String(c || "").trim()).filter(Boolean);
 
                         const codActual = String(inmueble["Código"] || inmueble.Codigo || "").trim();
-                        if (!codActual || favs.length === 0 || favs.includes(codActual)) return;
+                        const favsOtros = favs.filter(c => c !== codActual);
+                        if (!codActual || favsOtros.length === 0) return;
 
+                        const yaEstabaEnFavs = favs.includes(codActual);
                         const listaProps = (typeof datos !== "undefined" && Array.isArray(datos))
                             ? datos
                             : ((typeof window._mapaInmuebles !== "undefined" && Array.isArray(window._mapaInmuebles)) ? window._mapaInmuebles : []);
 
-                        const thumbsHtml = favs.slice(0, 3).map(cod => {
+                        const thumbsHtml = favsOtros.slice(0, 3).map(cod => {
                             const p = listaProps.find(d => String(d["Código"] || d.Codigo || "").trim() === cod);
                             const img = p ? (obtenerImagenPrincipalInmueble(p) || (typeof obtenerFotosInmueble === "function" ? (obtenerFotosInmueble(p)[0] || "") : "")) : "";
                             return img
                                 ? `<img src="${img}" alt="Cód. ${cod}" style="width:28px;height:28px;border-radius:6px;object-fit:cover;border:1px solid rgba(212,168,75,0.55);flex-shrink:0;">`
                                 : `<span style="width:28px;height:28px;border-radius:6px;background:rgba(255,255,255,0.08);border:1px solid rgba(212,168,75,0.4);display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#d4a84b;font-weight:700;flex-shrink:0;">${cod}</span>`;
                         }).join("");
-                        const extraBadge = favs.length > 3 ? `<span style="font-size:11px;color:#f5d076;font-weight:700;margin-left:2px;">+${favs.length - 3}</span>` : "";
+                        const extraBadge = favsOtros.length > 3 ? `<span style="font-size:11px;color:#f5d076;font-weight:700;margin-left:2px;">+${favsOtros.length - 3}</span>` : "";
 
-                        const itemsDetalleHtml = favs.map(cod => {
+                        const itemsDetalleHtml = favsOtros.map(cod => {
                             const p = listaProps.find(d => String(d["Código"] || d.Codigo || "").trim() === cod);
                             const img = p ? (obtenerImagenPrincipalInmueble(p) || (typeof obtenerFotosInmueble === "function" ? (obtenerFotosInmueble(p)[0] || "") : "")) : "";
                             const nom = p ? String(p["Nombre"] || "Inmueble").trim() : `Inmueble Cód. ${cod}`;
@@ -4134,8 +4136,10 @@ function formatearPrecio(valor) {
                             `;
                         }).join("");
 
-                        const total = favs.length + 1;
-                        const labelFavs = favs.length === 1 ? "1 inmueble en Favoritos" : `${favs.length} inmuebles en Favoritos`;
+                        const total = favsOtros.length + 1;
+                        const labelFavs = yaEstabaEnFavs
+                            ? (favsOtros.length === 1 ? "1 inmueble más en Favoritos" : `${favsOtros.length} inmuebles más en Favoritos`)
+                            : (favsOtros.length === 1 ? "1 inmueble en Favoritos" : `${favsOtros.length} inmuebles en Favoritos`);
 
                         banner.innerHTML = `
                             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
@@ -4191,7 +4195,7 @@ function formatearPrecio(valor) {
                         });
 
                         document.getElementById("btnIncluirFavsAgendar")?.addEventListener("click", () => {
-                            const todosCods = [codActual, ...favs];
+                            const todosCods = [codActual, ...favsOtros];
                             try {
                                 localStorage.setItem("icde_favoritos", JSON.stringify(todosCods));
                             } catch (e) {}
