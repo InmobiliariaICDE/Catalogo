@@ -14602,8 +14602,11 @@ sizePct: 70
     }
     .fav-card-heart {
         position: absolute; left: 8px; top: 8px; width: 26px; height: 26px; border-radius: 50%;
-        background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center;
+        background: rgba(0,0,0,0.55); border: none; padding: 0; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        transition: transform .15s ease, background .15s ease;
     }
+    .fav-card-heart:hover { transform: scale(1.15); background: rgba(0,0,0,0.8); }
     .fav-card-heart svg { width: 14px; height: 14px; fill: #e74c6f; }
     .fav-card-body { position: relative; padding: 12px 40px 12px 14px; display: flex; flex-direction: column; min-width: 0; }
     .fav-card-titulo {
@@ -14994,7 +14997,7 @@ function favTarjetaHTML(cod) {
     return '<article class="fav-card" data-cod="' + c + '">' +
         '<div class="fav-card-img" data-act="ver" data-cod="' + c + '">' +
             (img ? '<img src="' + favEsc(img) + '" alt="' + favEsc(nombre) + '" loading="lazy"/>' : '<div class="fav-card-sinfoto">Sin foto</div>') +
-            '<span class="fav-card-heart"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg></span>' +
+            '<button type="button" class="fav-card-heart" data-act="quitar" data-cod="' + c + '" aria-label="Quitar de favoritos" title="Quitar de favoritos"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg></button>' +
             '<span class="fav-card-cod">Cód. ' + c + '</span>' +
         '</div>' +
         '<div class="fav-card-body">' +
