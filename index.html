@@ -7989,7 +7989,7 @@ font-weight: 500;
             <!-- Encabezado -->
             <div class="modal-agendar-header">
                 <h3 id="titleAgendarVisita" class="modal-agendar-title">Agenda tu visita 🏡</h3>
-                <div class="modal-agendar-inmueble-tag" id="agendarInmuebleInfo">
+                <div class="modal-agendar-inmueble-tag" id="agendarInmuebleInfo" style="cursor:pointer;" title="Haz clic para ver o editar los inmuebles seleccionados">
                     <span id="agendarInmuebleNombre">Cargando información del inmueble...</span>
                 </div>
 
@@ -11781,6 +11781,40 @@ document.head.appendChild(schemaScript);
                             if (e.target === overlay) cerrarModalAgendarVisita();
                         });
 
+                        // Clic en el resumen del inmueble para abrir la lista de favoritos (incluyendo el actual si no estaba)
+                        const tagInfoBox = document.getElementById("agendarInmuebleInfo");
+                        if (tagInfoBox && !tagInfoBox._wiredFavClick) {
+                            tagInfoBox._wiredFavClick = true;
+                            tagInfoBox.addEventListener("click", () => {
+                                let favs = [];
+                                try { favs = (typeof getFavs === "function") ? getFavs() : JSON.parse(localStorage.getItem("icde_favoritos") || "[]"); } catch (e) { favs = []; }
+                                favs = (Array.isArray(favs) ? favs : []).map(c => String(c || "").trim()).filter(Boolean);
+
+                                if (inmuebleAgendarActual && inmuebleAgendarActual.esFavoritos && Array.isArray(inmuebleAgendarActual.favs)) {
+                                    const merged = [...inmuebleAgendarActual.favs.map(c => String(c || "").trim()).filter(Boolean)];
+                                    favs.forEach(c => { if (!merged.includes(c)) merged.push(c); });
+                                    localStorage.setItem("icde_favoritos", JSON.stringify(merged));
+                                } else if (inmuebleAgendarActual) {
+                                    const codAct = String(inmuebleAgendarActual["Código"] || inmuebleAgendarActual.Codigo || "").trim();
+                                    if (codAct && !favs.includes(codAct)) {
+                                        const merged = [codAct, ...favs];
+                                        localStorage.setItem("icde_favoritos", JSON.stringify(merged));
+                                    }
+                                }
+
+                                if (typeof actualizarUIFavoritos === "function") actualizarUIFavoritos();
+                                if (typeof renderFavPanel === "function") renderFavPanel();
+
+                                if (typeof abrirFavDrawer === "function") {
+                                    const bd = document.getElementById("favDrawerBackdrop");
+                                    const dr = document.getElementById("favDrawer");
+                                    if (bd) bd.style.zIndex = "100000";
+                                    if (dr) dr.style.zIndex = "100001";
+                                    abrirFavDrawer();
+                                }
+                            });
+                        }
+
                         // Interceptar click en el botón "Agendar visita" del modal principal
                         const btnPrincipal = document.getElementById("modalBotonWhatsapp");
                         if (btnPrincipal) {
@@ -15022,8 +15056,18 @@ function cerrarFavDrawer() {
     document.getElementById('favDrawerBackdrop').classList.remove('abierto');
     document.body.style.overflow = '';
     var modalAg = document.getElementById('modalAgendarVisitaOverlay');
-    if (modalAg && modalAg.classList.contains('active') && typeof evaluarSugerenciaFavoritos === 'function' && typeof inmuebleAgendarActual !== 'undefined') {
-        evaluarSugerenciaFavoritos(inmuebleAgendarActual);
+    if (modalAg && modalAg.classList.contains('active') && typeof inmuebleAgendarActual !== 'undefined') {
+        if (inmuebleAgendarActual && inmuebleAgendarActual.esFavoritos && typeof getFavs === 'function') {
+            var updatedFavs = getFavs();
+            if (updatedFavs.length > 0) {
+                inmuebleAgendarActual.favs = updatedFavs;
+                if (typeof renderizarTagInmueblesAgendar === 'function') {
+                    renderizarTagInmueblesAgendar(updatedFavs);
+                }
+            }
+        } else if (typeof evaluarSugerenciaFavoritos === 'function') {
+            evaluarSugerenciaFavoritos(inmuebleAgendarActual);
+        }
     }
 }
 function favQuitar(cod) {

@@ -3678,6 +3678,44 @@ function formatearPrecio(valor) {
 
                         // Cierre al dar clic en botón X o backdrop
                         closeBtn?.addEventListener("click", cerrarModalAgendarVisita);
+
+                        const tagInfoBox = document.getElementById("agendarInmuebleInfo");
+                        if (tagInfoBox && !tagInfoBox._wiredFavClick) {
+                            tagInfoBox._wiredFavClick = true;
+                            tagInfoBox.addEventListener("click", () => {
+                                const banner = document.getElementById("agendarSugerenciaFavsBanner");
+                                if (banner && banner.style.display !== "none") {
+                                    const listEl = document.getElementById("agendarListaFavsDetalle");
+                                    if (listEl) listEl.style.display = listEl.style.display === "none" ? "flex" : "none";
+                                    return;
+                                }
+                                if (inmuebleAgendarActual && inmuebleAgendarActual.esFavoritos && Array.isArray(inmuebleAgendarActual.favs)) {
+                                    if (!banner) return;
+                                    const listaProps = (typeof window._mapaInmuebles !== "undefined" && Array.isArray(window._mapaInmuebles)) ? window._mapaInmuebles : [];
+                                    const rows = inmuebleAgendarActual.favs.map(cod => {
+                                        const cStr = String(cod || "").trim();
+                                        const p = listaProps.find(d => String(d["Código"] || d.Codigo || "").trim() === cStr);
+                                        const img = p ? (obtenerImagenPrincipalInmueble(p) || (typeof obtenerFotosInmueble === "function" ? (obtenerFotosInmueble(p)[0] || "") : "")) : "";
+                                        const nom = p ? String(p["Nombre"] || "Inmueble").trim() : `Inmueble Cód. ${cStr}`;
+                                        const thumb = img ? `<img src="${img}" style="width:30px;height:30px;border-radius:6px;object-fit:cover;flex-shrink:0;">` : `<span style="width:30px;height:30px;border-radius:6px;background:rgba(255,255,255,0.08);display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#d4a84b;font-weight:700;">${cStr}</span>`;
+                                        return `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,0.32);border:1px solid rgba(255,255,255,0.08);">${thumb}<div style="flex:1;min-width:0;font-size:11.5px;color:#f3f4f6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong>${nom}</strong> <span style="color:#9ca3af;">(Cód. ${cStr})</span></div><button type="button" class="btn-quitar-sel-hdr" data-cod="${cStr}" style="width:24px;height:24px;border-radius:6px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.35);color:#fca5a5;font-size:12px;font-weight:700;cursor:pointer;">✕</button></div>`;
+                                    }).join("");
+                                    banner.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><strong style="font-size:12px;color:#fef08a;">♥ Inmuebles seleccionados (${inmuebleAgendarActual.favs.length})</strong><button type="button" id="btnCerrarHdrLista" style="background:none;border:none;color:#9ca3af;cursor:pointer;font-size:13px;">✕</button></div><div style="display:flex;flex-direction:column;gap:6px;max-height:165px;overflow-y:auto;">${rows}</div>`;
+                                    banner.style.display = "block";
+                                    document.getElementById("btnCerrarHdrLista")?.addEventListener("click", () => { banner.style.display = "none"; });
+                                    banner.querySelectorAll(".btn-quitar-sel-hdr").forEach(b => {
+                                        b.addEventListener("click", () => {
+                                            const cRem = b.getAttribute("data-cod");
+                                            if (inmuebleAgendarActual.favs.length <= 1) return;
+                                            inmuebleAgendarActual.favs = inmuebleAgendarActual.favs.filter(x => String(x).trim() !== cRem);
+                                            try { localStorage.setItem("icde_favoritos", JSON.stringify(inmuebleAgendarActual.favs)); } catch (e) {}
+                                            renderizarTagInmueblesAgendar(inmuebleAgendarActual.favs);
+                                            tagInfoBox.click();
+                                        });
+                                    });
+                                }
+                            });
+                        }
                         overlay.addEventListener("click", (e) => {
                             if (e.target === overlay) cerrarModalAgendarVisita();
                         });
@@ -4700,7 +4738,7 @@ function formatearPrecio(valor) {
             <!-- Encabezado -->
             <div class="modal-agendar-header">
                 <h3 id="titleAgendarVisita" class="modal-agendar-title">Agenda tu visita 🏡</h3>
-                <div class="modal-agendar-inmueble-tag" id="agendarInmuebleInfo">
+                <div class="modal-agendar-inmueble-tag" id="agendarInmuebleInfo" style="cursor:pointer;" title="Haz clic para ver o editar los inmuebles seleccionados">
                     <span id="agendarInmuebleNombre">Cargando información del inmueble...</span>
                 </div>
 
