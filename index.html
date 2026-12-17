@@ -12134,6 +12134,40 @@ document.head.appendChild(schemaScript);
                         return '';
                     }
 
+                    function renderizarTagInmueblesAgendar(favIds) {
+                        const tagNombre = document.getElementById("agendarInmuebleNombre");
+                        if (!tagNombre || !Array.isArray(favIds)) return;
+
+                        const listaProps = (typeof datos !== "undefined" && Array.isArray(datos))
+                            ? datos
+                            : ((typeof window._mapaInmuebles !== "undefined" && Array.isArray(window._mapaInmuebles)) ? window._mapaInmuebles : []);
+
+                        const thumbs = favIds.slice(0, 4).map(cod => {
+                            const cStr = String(cod || "").trim();
+                            const p = listaProps.find(d => String(d["Código"] || d.Codigo || "").trim() === cStr);
+                            const img = p ? (obtenerImagenPrincipalInmueble(p) || (typeof obtenerFotosInmueble === "function" ? (obtenerFotosInmueble(p)[0] || "") : "")) : "";
+                            return img
+                                ? `<img src="${img}" alt="Cód. ${cStr}" title="Cód. ${cStr}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;border:1.5px solid rgba(212,168,75,0.55);flex-shrink:0;" />`
+                                : `<span style="width:36px;height:36px;border-radius:8px;background:rgba(255,255,255,0.08);border:1px solid rgba(212,168,75,0.4);display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#d4a84b;font-weight:700;flex-shrink:0;">${cStr}</span>`;
+                        }).join("");
+
+                        const extra = favIds.length > 4
+                            ? `<span style="width:30px;height:36px;border-radius:8px;background:rgba(212,168,75,0.18);border:1px solid rgba(212,168,75,0.45);display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:#fef08a;font-weight:800;flex-shrink:0;">+${favIds.length - 4}</span>`
+                            : "";
+
+                        tagNombre.style.display = "flex";
+                        tagNombre.style.alignItems = "center";
+                        tagNombre.style.gap = "10px";
+                        tagNombre.style.width = "100%";
+                        tagNombre.innerHTML = `
+                            <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">${thumbs}${extra}</div>
+                            <div class="agendar-inmueble-text">
+                                <strong>${favIds.length} Propiedad${favIds.length === 1 ? '' : 'es'} Seleccionada${favIds.length === 1 ? '' : 's'}</strong>
+                                <span style="font-size:11.5px;color:#9ca3af;">(Códs. ${favIds.join(', ')})</span>
+                            </div>
+                        `;
+                    }
+
                     function evaluarSugerenciaFavoritos(inmueble) {
                         const banner = document.getElementById("agendarSugerenciaFavsBanner");
                         if (!banner) return;
@@ -12204,14 +12238,7 @@ document.head.appendChild(schemaScript);
                                 favs: todosCods
                             };
 
-                            const tagNombre = document.getElementById("agendarInmuebleNombre");
-                            if (tagNombre) {
-                                tagNombre.style.display = "flex";
-                                tagNombre.style.alignItems = "center";
-                                tagNombre.style.gap = "10px";
-                                tagNombre.style.width = "100%";
-                                tagNombre.innerHTML = `<span style="font-size:18px;flex-shrink:0;">📍</span> <div class="agendar-inmueble-text"><strong>${todosCods.length} Propiedades Seleccionadas</strong> <span style="font-size:11.5px;color:#9ca3af;">(Códs. ${todosCods.join(", ")})</span></div>`;
-                            }
+                            renderizarTagInmueblesAgendar(todosCods);
                             banner.style.display = "none";
                         });
                     }
@@ -12230,11 +12257,7 @@ document.head.appendChild(schemaScript);
                         const tagNombre = document.getElementById("agendarInmuebleNombre");
                         if (tagNombre && inmueble) {
                             if (inmueble.esFavoritos) {
-                                tagNombre.style.display = "flex";
-                                tagNombre.style.alignItems = "center";
-                                tagNombre.style.gap = "10px";
-                                tagNombre.style.width = "100%";
-                                tagNombre.innerHTML = `<span style="font-size:18px;flex-shrink:0;">📍</span> <div class="agendar-inmueble-text"><strong>${inmueble.favs.length} Propiedad(es) Favorita(s)</strong> <span style="font-size:11.5px;color:#9ca3af;">(Códs. ${inmueble.favs.join(', ')})</span></div>`;
+                                renderizarTagInmueblesAgendar(inmueble.favs || []);
                             } else {
                                 const cod = String(inmueble["Código"] || "").trim();
                                 const nom = (inmueble["Nombre"] || "Inmueble").trim();
