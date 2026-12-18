@@ -1951,9 +1951,9 @@ function cargarInfoBarrioJSONP(barrioName) {
             function aplicarOrdenamientoDesk(lista) {
                 if (!lista || !lista.length) return lista;
                 if (currentSortDesk === 'mayorPrecio') {
-                    lista.sort((a, b) => (Number(b.Precio)||0) - (Number(a.Precio)||0));
+                    lista.sort((a, b) => (Number(String(b.Precio||'').replace(/[^\d]/g,''))||0) - (Number(String(a.Precio||'').replace(/[^\d]/g,''))||0));
                 } else if (currentSortDesk === 'menorPrecio') {
-                    lista.sort((a, b) => (Number(a.Precio)||0) - (Number(b.Precio)||0));
+                    lista.sort((a, b) => (Number(String(a.Precio||'').replace(/[^\d]/g,''))||0) - (Number(String(b.Precio||'').replace(/[^\d]/g,''))||0));
                 } else if (currentSortDesk === 'mejorRentabilidad') {
                     const conv = v => { const m = typeof v==='string'?v.match(/(\d+)/):null; return m?parseInt(m[1]):Infinity; };
                     lista.sort((a, b) => conv(a.RetornoInversion) - conv(b.RetornoInversion));
@@ -1964,9 +1964,9 @@ function cargarInfoBarrioJSONP(barrioName) {
             function aplicarOrdenamientoMob(lista) {
                 if (!lista || !lista.length) return lista;
                 if (currentSortMob === 'mayorPrecio') {
-                    lista.sort((a, b) => (Number(b.Precio)||0) - (Number(a.Precio)||0));
+                    lista.sort((a, b) => (Number(String(b.Precio||'').replace(/[^\d]/g,''))||0) - (Number(String(a.Precio||'').replace(/[^\d]/g,''))||0));
                 } else if (currentSortMob === 'menorPrecio') {
-                    lista.sort((a, b) => (Number(a.Precio)||0) - (Number(b.Precio)||0));
+                    lista.sort((a, b) => (Number(String(a.Precio||'').replace(/[^\d]/g,''))||0) - (Number(String(b.Precio||'').replace(/[^\d]/g,''))||0));
                 } else if (currentSortMob === 'mejorRentabilidad') {
                     const conv = v => { const m = typeof v==='string'?v.match(/(\d+)/):null; return m?parseInt(m[1]):Infinity; };
                     lista.sort((a, b) => conv(a.RetornoInversion) - conv(b.RetornoInversion));
@@ -2291,7 +2291,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                     // === INICIO: Asociar listener al select de “Ordenar por” === 🟢
                     // Asociar listener al “Ordenar por”
                     // Sort dropdown mobile
-                        let currentSortMob = 'none';
+                        currentSortMob = 'none';
                         const sortToggleMob = panelElem ? panelElem.querySelector('#sortToggleMob') : document.getElementById('sortToggleMob');
                         const sortDropdownMob = panelElem ? panelElem.querySelector('#sortDropdownMob') : document.getElementById('sortDropdownMob');
                         if (sortToggleMob && sortDropdownMob) {
