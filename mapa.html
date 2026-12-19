@@ -3310,16 +3310,36 @@ function cargarInfoBarrioJSONP(barrioName) {
         function abrirModalExterno(item) {
             const contentDiv = document.getElementById('modalContent');
             if (!contentDiv) return;
-            const codigo = item.Codigo || '';
+            const codigo = item.Codigo || item['Código'] || '';
+            const barrio = (item.Barrio || item['Barrio'] || item.Zona || item['Zona'] || '').trim();
             const waNumber = '573208762117';
-            const mensaje = `Hola, estoy interesado en información del inmueble ${codigo}. Por favor, contáctenme.`;
+            const mensaje = `Hola ICDE, quiero solicitar acceso al inventario completo (incluyendo propiedades Premium)${barrio ? ` del barrio ${barrio}` : ''} (vi el código ${codigo}). ¿Me brindan más información?`;
             const waLink = `https://wa.me/${waNumber}?text=${encodeURIComponent(mensaje)}`;
             let html = `
-              <div style="text-align:center; color:#ccc;">
-                <h2 style="color:#fff;">Información premium</h2>
-                <p>Esta información es premium. Contáctanos por WhatsApp para más información.</p>
-                <p><strong>Código:</strong> ${codigo}</p>
-                <a id="modalBotonWhatsapp" href="${waLink}" target="_blank" class="boton-fotos">✆ Contactar por WhatsApp</a>
+              <div style="text-align:center; color:#e5e7eb; padding:8px 6px 4px; max-width:520px; margin:0 auto;">
+                <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(212,168,75,0.14); border:1px solid rgba(212,168,75,0.45); color:#d4a84b; font-size:11px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; padding:5px 12px; border-radius:999px; margin-bottom:12px;">
+                  🔓 Inventario Premium${barrio ? ` · ${barrio}` : ''}
+                </div>
+                <h2 style="color:#ffffff; margin:0 0 10px; font-size:20px; font-weight:700; letter-spacing:0.03em;">
+                  Acceso completo al barrio
+                </h2>
+                <p style="font-size:13.5px; line-height:1.6; color:#cbd5e1; margin:0 0 10px;">
+                  En el catálogo gratuito mostramos únicamente las propiedades con convenio directo de venta.
+                </p>
+                <p style="font-size:13.5px; line-height:1.6; color:#cbd5e1; margin:0 0 16px;">
+                  El listado completo${barrio ? ` de <strong style="color:#d4a84b;">${barrio}</strong>` : ' de este sector'} incluye <strong style="color:#ffffff;">propiedades exclusivas fuera de catálogo</strong> (contacto directo, ubicación, precio y detalles verificados en campo).
+                </p>
+                <div style="display:inline-block; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:6px 14px; font-size:12.5px; color:#e2e8f0; margin-bottom:18px;">
+                  <strong>Código de referencia:</strong> <span style="color:#d4a84b; font-weight:700;">${codigo || '—'}</span>
+                </div>
+                <div>
+                  <a id="modalBotonWhatsapp" href="${waLink}" target="_blank" rel="noopener noreferrer"
+                     style="display:inline-flex; align-items:center; justify-content:center; gap:8px; background:linear-gradient(135deg,#25d366,#128c7e); color:#ffffff; text-decoration:none; font-weight:700; font-size:14px; padding:12px 24px; border-radius:12px; box-shadow:0 6px 20px rgba(37,211,102,0.35); transition:transform 0.15s ease, filter 0.15s ease;"
+                     onmouseover="this.style.transform='scale(1.03)'; this.style.filter='brightness(1.08)';"
+                     onmouseout="this.style.transform='scale(1)'; this.style.filter='none';">
+                    📲 Solicitar acceso por WhatsApp
+                  </a>
+                </div>
               </div>
             `;
             contentDiv.innerHTML = html;
