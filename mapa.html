@@ -2194,6 +2194,8 @@ function cargarInfoBarrioJSONP(barrioName) {
                 }
 
                 // Extraer datos
+                window._mapaTiposSeleccionados = Array.isArray(window._mapaTiposSeleccionados) ? window._mapaTiposSeleccionados : [];
+                const _fmtTipoLbl = arr => !arr || arr.length === 0 ? 'Tipo de inmueble' : (arr.length === 1 ? arr[0] : `Tipo de inmueble (${arr.length})`);
                 const barrioName = response.barrioName || 'Barrio';
                 const general = response.general || {};
                 const amenidades = Array.isArray(response.amenidades) ? response.amenidades : [];
@@ -2264,14 +2266,15 @@ function cargarInfoBarrioJSONP(barrioName) {
                                               <div class="mapa-tipo-wrap" id="tipoWrapMob" style="width:100%; max-width:280px;">
                                                 <button type="button" class="mapa-tipo-head" id="tipoToggleMob" style="width:100%;">
                                                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d4a84b" stroke-width="1.8" style="flex-shrink:0;"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-                                                  <span id="tipoToggleMobLabel" style="overflow:hidden; text-overflow:ellipsis;">Tipo de inmueble</span>
+                                                  <span id="tipoToggleMobLabel" style="overflow:hidden; text-overflow:ellipsis;">${_fmtTipoLbl(window._mapaTiposSeleccionados)}</span>
                                                   <span class="fn-arrow"></span>
                                                 </button>
                                                 <ul class="mapa-tipo-dropdown" id="tipoDropdownMob" style="left:0; right:0; width:100%; box-sizing:border-box;">`;
                         const countsMobile = resumen.countsByTipo || {};
                         Object.keys(countsMobile).forEach(tipo => {
                             const count = countsMobile[tipo];
-                            htmlPanel += `<li class="btn-filtro-tipo-mobile mapa-fn-option" data-tipo="${tipo}">
+                            const isSel = window._mapaTiposSeleccionados.includes(tipo);
+                            htmlPanel += `<li class="btn-filtro-tipo-mobile mapa-fn-option${isSel ? ' selected active' : ''}" data-tipo="${tipo}">
                                             <span class="mapa-fn-chk"></span>
                                             <span>${tipo}</span>
                                             <span class="mapa-fn-cnt">(${count})</span>
@@ -2382,9 +2385,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                     // Render inicial
                     // Buscador dentro del barrio (móvil): combina tipo activo + texto + orden
                     const aplicarFiltrosMob = () => {
-                        const seleccionados = Array.from(panelElem.querySelectorAll('.btn-filtro-tipo-mobile.selected'))
-                            .map(el => (el.getAttribute('data-tipo') || '').trim())
-                            .filter(Boolean);
+                        const seleccionados = (window._mapaTiposSeleccionados || []).map(v => String(v || '').trim()).filter(Boolean);
                         const inp = panelElem.querySelector('#busqueda-inmuebles-mob');
                         const q = inp ? inp.value : '';
                         const lista = inmuebles.filter(item =>
@@ -2449,16 +2450,14 @@ function cargarInfoBarrioJSONP(barrioName) {
                             btn.addEventListener('click', function () {
                                 this.classList.toggle('selected');
                                 this.classList.toggle('active');
-                                const seleccionados = Array.from(panelElem.querySelectorAll('.btn-filtro-tipo-mobile.selected'))
-                                    .map(el => el.getAttribute('data-tipo'));
+                                const tipoVal = this.getAttribute('data-tipo');
+                                const on = this.classList.contains('selected');
+                                if (tipoVal) {
+                                    if (on && !window._mapaTiposSeleccionados.includes(tipoVal)) window._mapaTiposSeleccionados.push(tipoVal);
+                                    if (!on) window._mapaTiposSeleccionados = window._mapaTiposSeleccionados.filter(x => x !== tipoVal);
+                                }
                                 if (tipoToggleMobLabel) {
-                                    if (seleccionados.length === 0) {
-                                        tipoToggleMobLabel.textContent = 'Tipo de inmueble';
-                                    } else if (seleccionados.length === 1) {
-                                        tipoToggleMobLabel.textContent = seleccionados[0];
-                                    } else {
-                                        tipoToggleMobLabel.textContent = `Tipo de inmueble (${seleccionados.length})`;
-                                    }
+                                    tipoToggleMobLabel.textContent = _fmtTipoLbl(window._mapaTiposSeleccionados);
                                 }
                                 filteredList = aplicarFiltrosMob();
                                 currentPage = 1;
@@ -2467,6 +2466,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                         });
 
                         // Render inicial móvil
+                        filteredList = aplicarFiltrosMob();
                         renderMobilePage();
                         attachVerMasListenersMinimal();
                     }
@@ -2506,7 +2506,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                                <div class="mapa-tipo-wrap" id="tipoWrapDesk">
                                  <button type="button" class="mapa-tipo-head" id="tipoToggleDesk" style="min-width:250px;">
                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d4a84b" stroke-width="1.8" style="flex-shrink:0;"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-                                   <span id="tipoToggleDeskLabel" style="overflow:hidden; text-overflow:ellipsis;">Tipo de inmueble</span>
+                                   <span id="tipoToggleDeskLabel" style="overflow:hidden; text-overflow:ellipsis;">${_fmtTipoLbl(window._mapaTiposSeleccionados)}</span>
                                    <span class="fn-arrow"></span>
                                  </button>
                                  <ul class="mapa-tipo-dropdown" id="tipoDropdownDesk" style="min-width:100%;">`;
@@ -2514,7 +2514,8 @@ function cargarInfoBarrioJSONP(barrioName) {
                     // Opciones por tipo
                     Object.keys(countsDesk).forEach(tipo => {
                         const count = countsDesk[tipo];
-                        htmlDesk += `<li class="btn-filtro-tipo mapa-fn-option" data-tipo="${tipo}">
+                        const isSel = window._mapaTiposSeleccionados.includes(tipo);
+                        htmlDesk += `<li class="btn-filtro-tipo mapa-fn-option${isSel ? ' selected active' : ''}" data-tipo="${tipo}">
                                        <span class="mapa-fn-chk"></span>
                                        <span>${tipo}</span>
                                        <span class="mapa-fn-cnt">(${count})</span>
@@ -2575,9 +2576,7 @@ function cargarInfoBarrioJSONP(barrioName) {
 
                     // Buscador dentro del barrio (escritorio): combina tipo activo + texto + orden
                     const aplicarFiltrosDesk = () => {
-                        const seleccionados = Array.from(panelElem.querySelectorAll('.btn-filtro-tipo.selected'))
-                            .map(el => (el.getAttribute('data-tipo') || '').trim())
-                            .filter(Boolean);
+                        const seleccionados = (window._mapaTiposSeleccionados || []).map(v => String(v || '').trim()).filter(Boolean);
                         const inp = panelElem.querySelector('#busqueda-inmuebles-desk');
                         const q = inp ? inp.value : '';
                         const lista = inmuebles.filter(item =>
@@ -2599,7 +2598,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                     // === Llamada inicial (al abrir barrio) sin scroll ===
                     // Asegúrate de inicializar antes estas variables en el mismo scope:
                     currentPageDesk = 1;
-                    filteredListDesk = inmuebles.slice();  // o tu lista base
+                    filteredListDesk = aplicarFiltrosDesk();
                     renderDesktopPage(false);  // false: no hace scroll en la carga inicial
 
                     const tipoWrapDesk = panelElem.querySelector('#tipoWrapDesk');
@@ -2626,16 +2625,14 @@ function cargarInfoBarrioJSONP(barrioName) {
                             evt.preventDefault();
                             btn.classList.toggle('selected');
                             btn.classList.toggle('active');
-                            const seleccionados = Array.from(panelElem.querySelectorAll('.btn-filtro-tipo.selected'))
-                                .map(el => el.getAttribute('data-tipo'));
+                            const tipoVal = btn.getAttribute('data-tipo');
+                            const on = btn.classList.contains('selected');
+                            if (tipoVal) {
+                                if (on && !window._mapaTiposSeleccionados.includes(tipoVal)) window._mapaTiposSeleccionados.push(tipoVal);
+                                if (!on) window._mapaTiposSeleccionados = window._mapaTiposSeleccionados.filter(x => x !== tipoVal);
+                            }
                             if (tipoToggleDeskLabel) {
-                                if (seleccionados.length === 0) {
-                                    tipoToggleDeskLabel.textContent = 'Tipo de inmueble';
-                                } else if (seleccionados.length === 1) {
-                                    tipoToggleDeskLabel.textContent = seleccionados[0];
-                                } else {
-                                    tipoToggleDeskLabel.textContent = `Tipo de inmueble (${seleccionados.length})`;
-                                }
+                                tipoToggleDeskLabel.textContent = _fmtTipoLbl(window._mapaTiposSeleccionados);
                             }
                             filteredListDesk = aplicarFiltrosDesk();
                             currentPageDesk = 1;
