@@ -2610,7 +2610,10 @@ function cargarInfoBarrioJSONP(barrioName) {
 
         function obtenerFotosInmueble(item) {
             const publicar = String(item['Publicar'] || '').trim().toUpperCase();
-            const HIGH_RES_LOGO = 'imagenes/logo_premium.png';
+            const HIGH_RES_LOGO = 'imagenes/logo_premium.png?v=2';
+            const esLogoAntiguo = function(u) {
+                return !u || u.includes('AP1GczOda4rqkyNccBsE3o1UxlO') || u.includes('Pc9M3I8') || u.includes('oQ3uUgP') || u.includes('s3dvfne') || u.includes('XgfIulc');
+            };
 
             const fotos = [];
             const rawImgs = item.Imagenes || item['Imagenes'] || item['imagenes'] || '';
@@ -2618,11 +2621,11 @@ function cargarInfoBarrioJSONP(barrioName) {
                 rawImgs.replace(/\r/g, '').replace(/\n/g, '')
                     .split('|')
                     .map(function(u){ return u.trim(); })
-                    .filter(function(u){ return u.length > 5 && !u.includes('AP1GczOda4rqkyNccBsE3o1UxlO'); })
+                    .filter(function(u){ return u.length > 5 && !esLogoAntiguo(u); })
                     .forEach(function(u){ fotos.push(u); });
             }
 
-            if (!fotos.length && item.Image && !item.Image.includes('AP1GczOda4rqkyNccBsE3o1UxlO')) {
+            if (!fotos.length && item.Image && !esLogoAntiguo(item.Image)) {
                 fotos.push(item.Image);
             }
 
