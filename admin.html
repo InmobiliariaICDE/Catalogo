@@ -1454,7 +1454,7 @@ table.leads-table{width:100%;border-collapse:collapse;font-size:13.5px;}
   background: rgba(20, 20, 22, 0.95);
   border: 2px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
-  padding: 10px 14px;
+  padding: 10px 30px 10px 14px;
   color: #fff;
   font-family: 'Outfit', sans-serif;
   font-size: 13px;
@@ -14491,7 +14491,8 @@ function diagnosticarDatosLocales() {
 function showGeminiSpeechBubble(text, duration = 5000) {
   const bubble = document.getElementById('geminiSpeechBubble');
   if (!bubble) return;
-  bubble.innerHTML = text;
+  const closeBtnHtml = `<button type="button" onclick="cerrarAvisoMuneco(event)" title="Cerrar aviso" aria-label="Cerrar aviso" style="position:absolute; top:6px; right:6px; width:22px; height:22px; border-radius:50%; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:#ccc; font-size:12px; font-weight:700; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; transition:all 0.15s;" onmouseover="this.style.background='rgba(236,72,153,0.35)'; this.style.color='#fff'; this.style.borderColor='#ec4899';" onmouseout="this.style.background='rgba(255,255,255,0.1)'; this.style.color='#ccc'; this.style.borderColor='rgba(255,255,255,0.2)';">✕</button>`;
+  bubble.innerHTML = closeBtnHtml + text;
   bubble.classList.add('active');
   
   if (window.geminiBubbleTimeout) {
@@ -14508,6 +14509,20 @@ function showGeminiSpeechBubble(text, duration = 5000) {
 function hideGeminiSpeechBubble() {
   const bubble = document.getElementById('geminiSpeechBubble');
   if (bubble) bubble.classList.remove('active');
+}
+
+function cerrarAvisoMuneco(e) {
+  if (e) e.stopPropagation();
+  hideGeminiSpeechBubble();
+  if (window.geminiBubbleTimeout) {
+    clearTimeout(window.geminiBubbleTimeout);
+    window.geminiBubbleTimeout = null;
+  }
+  if (Array.isArray(window._citasPorConfirmarTimeouts)) {
+    window._citasPorConfirmarTimeouts.forEach(id => clearTimeout(id));
+    window._citasPorConfirmarTimeouts = [];
+  }
+  window._citasPorConfirmarEnCola = false;
 }
 
 const MOTIVATIONAL_PHRASES = [
@@ -15072,12 +15087,18 @@ function verificarRecordatoriosCitasPorConfirmar(force = false) {
   } catch (e) {}
 
   window._citasPorConfirmarEnCola = true;
+  if (Array.isArray(window._citasPorConfirmarTimeouts)) {
+    window._citasPorConfirmarTimeouts.forEach(id => clearTimeout(id));
+  }
+  window._citasPorConfirmarTimeouts = [];
+
   const totalDuracion = pendientesPorConfirmar.length * 20000;
-  setTimeout(() => { window._citasPorConfirmarEnCola = false; }, totalDuracion);
+  const endTimerId = setTimeout(() => { window._citasPorConfirmarEnCola = false; }, totalDuracion);
+  window._citasPorConfirmarTimeouts.push(endTimerId);
 
   // Recordar cada cita pendiente por confirmar de forma individual y secuencial
   pendientesPorConfirmar.forEach((c, idx) => {
-    setTimeout(() => {
+    const tId = setTimeout(() => {
       const prop = typeof buscarPropiedadGlobal === 'function' ? buscarPropiedadGlobal(c.codigo) : null;
       const dest = obtenerNombreConfirmacionCita(c, prop);
       const clienteNom = (c.cliente || c.nombre || 'el cliente').trim();
@@ -15103,6 +15124,7 @@ function verificarRecordatoriosCitasPorConfirmar(force = false) {
 
       triggerMascotReminder(msgVisual, msgHablado, 18000);
     }, idx * 20000);
+    window._citasPorConfirmarTimeouts.push(tId);
   });
 }
 
