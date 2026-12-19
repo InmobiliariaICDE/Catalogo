@@ -154,6 +154,7 @@ body.embed #lpanel{display:none!important}
 <input type="file" id="fi" multiple hidden><div id="toast" hidden></div><div id="bar" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
 <script defer src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDoeGgX0VRgHY1wXjm4Z0SPZp9R4EBkUF0&libraries=places&loading=async"></script>
 <script>
 //<LOGIC>
@@ -330,7 +331,7 @@ function isItemHidden(it){
  return false;
 }
 function isMatrizHidden(b){return hideKeys.has('f:barrios')||hideKeys.has('b:'+b)||hideKeys.has('m:'+b)}
-function baseVisible(){const f=$('#fl').value,q=_qAddrMode?'':$('#q').value.toLowerCase(),em=document.body.classList.contains('embed');return S.items.filter(i=>!dupOld(i)&&(!em||i.geom.t!=='Point')&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!adminFilterCodes||i.geom.t!=='Point'||adminFilterCodes.has(codeOf(i.name)))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
+function baseVisible(){const f=$('#fl').value,q=_qAddrMode?'':$('#q').value.toLowerCase(),em=document.body.classList.contains('embed');return S.items.filter(i=>!dupOld(i)&&(!em||(i.geom.t!=='Point'&&folderCat(i)!=='comunas'))&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!adminFilterCodes||i.geom.t!=='Point'||adminFilterCodes.has(codeOf(i.name)))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
 function visible(){return baseVisible().filter(i=>!isItemHidden(i))}
 function parsePNum(v){const n=+String(v||'').replace(/[^\d]/g,'');return n>0?n:0}
 function parseItemPrice(s){const m=String(s||'').match(/\$\s*([\d.,]+)\s*(mll|mill|m)?/i);if(!m)return 0;if(m[2])return(+m[1].replace(/\./g,'').replace(',','.')||0)*1e6;const n=+m[1].replace(/[^\d]/g,'')||0;return n>0&&n<1e5?n*1e6:n}
@@ -1115,6 +1116,32 @@ window.moveMatrizPin=mid=>{
 };
 const casas=L.layerGroup().addTo(map);LC.addOverlay(casas,'🏠 Casas del Sheet');
 async function loadComunas(){
+ if(document.body.classList.contains('embed')){
+  try{
+   const r=await fetch('https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/comunas_neiva_1/FeatureServer/0/query?where=1%3D1&outFields=comuna&f=geojson');
+   if(!r.ok)return;const gj=await r.json();if(!gj||!Array.isArray(gj.features))return;
+   const SECS=[
+    {id:'norte',short:'NORTE',color:'#2563eb',comunas:[1,2,9]},
+    {id:'centro',short:'CENTRO',color:'#d97706',comunas:[3,4]},
+    {id:'oriente',short:'ORIENTE',color:'#16a34a',comunas:[5,7,8,10]},
+    {id:'sur',short:'SUR',color:'#e11d48',comunas:[6]}
+   ];
+   const cNum=f=>{const s=String(f.properties?.comuna||'');const m=s.match(/\d+/);return m?+m[0]:0};
+   if(window._zonasEmbedGrp)map.removeLayer(window._zonasEmbedGrp);
+   const zg=L.layerGroup().addTo(map);window._zonasEmbedGrp=zg;
+   SECS.forEach(sec=>{
+    const feats=gj.features.filter(f=>sec.comunas.includes(cNum(f)));
+    if(!feats.length)return;
+    let geo=null,hasU=false;
+    if(typeof turf!=='undefined'){try{geo=feats.reduce((a,f)=>a?turf.union(a,f):f,null);if(geo)hasU=true}catch(_){geo=null}}
+    const lyr=L.geoJSON(geo||{type:'FeatureCollection',features:feats},{interactive:false,style:{color:sec.color,weight:hasU?2.6:0,stroke:hasU,fillColor:sec.color,fillOpacity:.15}});
+    lyr.addTo(zg);if(lyr.bringToBack)lyr.bringToBack();
+    const b=lyr.getBounds();
+    if(b.isValid())L.marker(b.getCenter(),{interactive:false,icon:L.divIcon({className:'',html:`<div style="transform:translate(-50%,-50%);background:rgba(15,15,17,.82);color:#fff;border:1.5px solid ${sec.color};border-radius:12px;padding:2px 8px;font:700 11px/1.2 system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35)">${sec.short}</div>`,iconSize:[0,0]})}).addTo(zg);
+   });
+  }catch(_){}
+  return;
+ }
  if(S.meta.comunas1||S.items.some(i=>!i.deleted&&folderCat(i)==='comunas'))return;
  try{
   const r=await fetch('https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/comunas_neiva_1/FeatureServer/0/query?where=1%3D1&outFields=comuna&f=geojson');
