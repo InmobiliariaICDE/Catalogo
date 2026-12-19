@@ -3415,6 +3415,21 @@ function cargarInfoBarrioJSONP(barrioName) {
             if (overlay) overlay.style.display = 'flex';
         }
 
+        const PRECIO_BARRIO_DEFAULT = 39000;
+        const PRECIOS_POR_BARRIO = {
+            // Agrega aquí precios personalizados por barrio (en COP), por ejemplo:
+            // 'las granjas': 49000,
+            // 'altico': 45000,
+        };
+
+        function obtenerPrecioBarrio(barrio) {
+            const key = String(barrio || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            if (key && Object.prototype.hasOwnProperty.call(PRECIOS_POR_BARRIO, key)) {
+                return PRECIOS_POR_BARRIO[key];
+            }
+            return PRECIO_BARRIO_DEFAULT;
+        }
+
         function abrirModalExterno(item) {
             const contentDiv = document.getElementById('modalContent');
             if (!contentDiv) return;
@@ -3422,17 +3437,22 @@ function cargarInfoBarrioJSONP(barrioName) {
             const barrioSeleccionado = (typeof selectedFeature !== 'undefined' && selectedFeature && selectedFeature.properties && selectedFeature.properties.name) ? String(selectedFeature.properties.name).trim() : '';
             const barrioItem = String(item.Barrio || item['Barrio'] || '').trim();
             const barrio = barrioItem || barrioSeleccionado;
+            const precioBarrio = obtenerPrecioBarrio(barrio);
+            const precioFmt = '$' + Number(precioBarrio).toLocaleString('es-CO');
             const waNumber = '573208762117';
-            const mensaje = `Hola ICDE, quiero solicitar acceso al inventario completo (incluyendo propiedades Premium)${barrio ? ` del barrio ${barrio}` : ''} (vi el código ${codigo}). ¿Me brindan más información?`;
+            const mensaje = `Hola ICDE, quiero desbloquear el acceso completo${barrio ? ` del barrio ${barrio}` : ''} (${precioFmt} COP) — vi el código ${codigo}. ¿Me envían los datos para el pago?`;
             const waLink = `https://wa.me/${waNumber}?text=${encodeURIComponent(mensaje)}`;
             let html = `
               <div style="text-align:center; color:#e5e7eb; padding:8px 6px 4px; max-width:520px; margin:0 auto;">
                 <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(212,168,75,0.14); border:1px solid rgba(212,168,75,0.45); color:#d4a84b; font-size:11px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; padding:5px 12px; border-radius:999px; margin-bottom:12px;">
                   🔓 Inventario Premium${barrio ? ` · ${barrio}` : ''}
                 </div>
-                <h2 style="color:#ffffff; margin:0 0 10px; font-size:20px; font-weight:700; letter-spacing:0.03em;">
+                <h2 style="color:#ffffff; margin:0 0 6px; font-size:20px; font-weight:700; letter-spacing:0.03em;">
                   Acceso completo al barrio
                 </h2>
+                <div style="font-size:13.5px; font-weight:600; color:#d4a84b; margin:0 0 14px;">
+                  Acceso único al barrio: ${precioFmt} COP
+                </div>
                 <p style="font-size:13.5px; line-height:1.65; color:#cbd5e1; margin:0 0 10px;">
                   <strong style="color:#ffffff;">Comprar bien depende de ver todo el mercado, no solo una parte.</strong> En la búsqueda tradicional solo conoces algunas opciones; aquí ves la realidad completa${barrio ? ` de <strong style="color:#d4a84b;">${barrio}</strong>` : ' del sector'} en un solo lugar.
                 </p>
@@ -3447,7 +3467,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                      style="display:inline-flex; align-items:center; justify-content:center; gap:8px; background:linear-gradient(135deg,#25d366,#128c7e); color:#ffffff; text-decoration:none; font-weight:700; font-size:14px; padding:12px 24px; border-radius:12px; box-shadow:0 6px 20px rgba(37,211,102,0.35); transition:transform 0.15s ease, filter 0.15s ease;"
                      onmouseover="this.style.transform='scale(1.03)'; this.style.filter='brightness(1.08)';"
                      onmouseout="this.style.transform='scale(1)'; this.style.filter='none';">
-                    📲 Solicitar acceso por WhatsApp
+                    📲 Desbloquear ${barrio || 'barrio'} · ${precioFmt}
                   </a>
                 </div>
               </div>
