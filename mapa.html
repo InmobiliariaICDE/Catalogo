@@ -279,6 +279,59 @@ h3{font-weight:500}
 .sort-dropdown li.selected{color:#d4a84b}
 .sort-wrap{position:relative;display:inline-block}
 
+/* ── TIPO DE INMUEBLE DROPDOWN (estilo index) ── */
+.mapa-tipo-wrap{position:relative;display:inline-block}
+.mapa-tipo-head{
+  display:flex;align-items:center;gap:8px;height:36px;padding:0 14px;
+  background:rgba(8,6,3,0.55);backdrop-filter:blur(14px);
+  border:1px solid rgba(200,200,200,0.18);border-radius:14px;
+  color:#e5e5e5;font-family:Outfit,sans-serif;font-size:13px;font-weight:500;
+  cursor:pointer;white-space:nowrap;user-select:none;
+  transition:color .15s,background .15s,border-color .15s;
+}
+.mapa-tipo-head:hover,.mapa-tipo-wrap.open .mapa-tipo-head{
+  color:#fff;background:rgba(255,255,255,.06);border-color:rgba(212,168,75,.45);
+}
+.mapa-tipo-head .fn-arrow{
+  flex-shrink:0;width:0;height:0;
+  border-left:4px solid transparent;border-right:4px solid transparent;
+  border-top:5px solid #d4a84b;margin-left:auto;transition:transform .2s;
+}
+.mapa-tipo-wrap.open .mapa-tipo-head .fn-arrow{transform:rotate(180deg)}
+.mapa-tipo-dropdown{
+  display:none;position:absolute;top:calc(100% + 6px);left:0;
+  min-width:250px;background:rgba(42,42,42,0.98);backdrop-filter:blur(16px);
+  border:1px solid rgba(200,200,200,0.15);border-radius:10px;
+  box-shadow:0 20px 50px rgba(0,0,0,.8);
+  z-index:9999;padding:6px 0;max-height:280px;overflow-y:auto;
+  list-style:none;margin:0;text-align:left;
+}
+.mapa-tipo-wrap.open .mapa-tipo-dropdown{display:block}
+.mapa-tipo-dropdown::-webkit-scrollbar{width:4px}
+.mapa-tipo-dropdown::-webkit-scrollbar-track{background:#141414}
+.mapa-tipo-dropdown::-webkit-scrollbar-thumb{background:rgba(212,168,75,.45);border-radius:2px}
+.mapa-fn-option{
+  display:flex;align-items:center;gap:10px;padding:10px 16px;
+  font-size:13.5px;font-weight:400;color:#d4d4d4;cursor:pointer;
+  font-family:Outfit,sans-serif;white-space:nowrap;
+  transition:background .1s,color .1s;
+}
+.mapa-fn-option:hover{background:rgba(255,255,255,.07);color:#fff}
+.mapa-fn-option.selected{color:#f5d78e}
+.mapa-fn-chk{
+  width:15px;height:15px;flex-shrink:0;
+  border:1px solid rgba(200,200,200,.28);border-radius:4px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;color:#d4a84b;transition:background .15s,border-color .15s;
+}
+.mapa-fn-option.selected .mapa-fn-chk{
+  background:rgba(212,168,75,.25);border-color:#d4a84b;
+}
+.mapa-fn-option.selected .mapa-fn-chk::after{
+  content:'×';font-size:13px;font-weight:700;color:#d4a84b;line-height:1;
+}
+.mapa-fn-cnt{margin-left:auto;font-size:12px;color:#888;padding-left:12px}
+
 /* ── BUSCADOR DENTRO DEL BARRIO ── */
 .busqueda-inmuebles-wrap{flex:1;min-width:0;text-align:left}
 .busqueda-inmuebles{
@@ -2201,20 +2254,23 @@ function cargarInfoBarrioJSONP(barrioName) {
                                                 margin-top:6px;
                                                 margin-bottom:4px;
                                             ">
-                                              <div class="sort-wrap" style="width:100%; max-width:280px;">
-                                                <button type="button" class="sort-toggle-btn" id="tipoToggleMob" style="width:100%; justify-content:space-between;">
-                                                  <span id="tipoToggleMobLabel">🏠 Tipo de inmueble</span>
-                                                  <span class="arrow">▾</span>
+                                              <div class="mapa-tipo-wrap" id="tipoWrapMob" style="width:100%; max-width:280px;">
+                                                <button type="button" class="mapa-tipo-head" id="tipoToggleMob" style="width:100%;">
+                                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d4a84b" stroke-width="1.8" style="flex-shrink:0;"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                                                  <span id="tipoToggleMobLabel" style="overflow:hidden; text-overflow:ellipsis;">Tipo de inmueble</span>
+                                                  <span class="fn-arrow"></span>
                                                 </button>
-                                                <ul class="sort-dropdown" id="tipoDropdownMob" style="left:0; right:0; width:100%; max-height:260px; overflow-y:auto; text-align:left;">`;
-                        // Opción "Todos los inmuebles" al inicio
-                        htmlPanel += `<li class="btn-filtro-tipo-mobile active selected" data-tipo="all">Todos los inmuebles (${inmuebles.length})</li>`;
+                                                <ul class="mapa-tipo-dropdown" id="tipoDropdownMob" style="left:0; right:0; width:100%; box-sizing:border-box;">`;
                         const countsMobile = resumen.countsByTipo || {};
                         Object.keys(countsMobile).forEach(tipo => {
                             const count = countsMobile[tipo];
-                            htmlPanel += `<li class="btn-filtro-tipo-mobile" data-tipo="${tipo}">${tipo} (${count})</li>`;
+                            htmlPanel += `<li class="btn-filtro-tipo-mobile mapa-fn-option" data-tipo="${tipo}">
+                                            <span class="mapa-fn-chk"></span>
+                                            <span>${tipo}</span>
+                                            <span class="mapa-fn-cnt">(${count})</span>
+                                          </li>`;
                         });
-                        htmlPanel += `</ul></div></div>`; // cierra dropdown, sort-wrap, filtros-tipos-mobile y seccion-filtros-mobile
+                        htmlPanel += `</ul></div></div>`; // cierra dropdown, wrap, filtros-tipos-mobile y seccion-filtros-mobile
                         htmlPanel += `<div id="scroll-anchor" style="height:1px; scroll-margin-top:50px;"></div>`;;
                         // Contenedor para grid y paginación
                         htmlPanel += `<div id="ordenamiento-container" style="margin-bottom:13px; margin-top: 13px; display:flex; align-items:center; gap:8px; justify-content:space-between;">
@@ -2319,12 +2375,13 @@ function cargarInfoBarrioJSONP(barrioName) {
                     // Render inicial
                     // Buscador dentro del barrio (móvil): combina tipo activo + texto + orden
                     const aplicarFiltrosMob = () => {
-                        const act = panelElem.querySelector('.btn-filtro-tipo-mobile.active');
-                        const tipoSel = act ? act.getAttribute('data-tipo') : 'all';
+                        const seleccionados = Array.from(panelElem.querySelectorAll('.btn-filtro-tipo-mobile.selected'))
+                            .map(el => (el.getAttribute('data-tipo') || '').trim())
+                            .filter(Boolean);
                         const inp = panelElem.querySelector('#busqueda-inmuebles-mob');
                         const q = inp ? inp.value : '';
                         const lista = inmuebles.filter(item =>
-                            (tipoSel === 'all' || item.TipoDeInmueble === tipoSel) && inmuebleCoincideBusqueda(item, q));
+                            (seleccionados.length === 0 || seleccionados.includes((item.TipoDeInmueble || '').trim())) && inmuebleCoincideBusqueda(item, q));
                         return aplicarOrdenamientoMob(lista);
                     };
                     const busquedaMob = panelElem.querySelector('#busqueda-inmuebles-mob');
@@ -2363,44 +2420,42 @@ function cargarInfoBarrioJSONP(barrioName) {
 
 
 
+                        const tipoWrapMob = panelElem.querySelector('#tipoWrapMob');
                         const tipoToggleMob = panelElem.querySelector('#tipoToggleMob');
                         const tipoDropdownMob = panelElem.querySelector('#tipoDropdownMob');
                         const tipoToggleMobLabel = panelElem.querySelector('#tipoToggleMobLabel');
-                        if (tipoToggleMob && tipoDropdownMob) {
+                        if (tipoWrapMob && tipoToggleMob && tipoDropdownMob) {
                             tipoToggleMob.addEventListener('click', function (e) {
                                 e.stopPropagation();
-                                tipoToggleMob.classList.toggle('open');
-                                tipoDropdownMob.classList.toggle('open');
+                                tipoWrapMob.classList.toggle('open');
+                            });
+                            tipoDropdownMob.addEventListener('click', function (e) {
+                                e.stopPropagation();
                             });
                             document.addEventListener('click', function () {
-                                tipoToggleMob.classList.remove('open');
-                                tipoDropdownMob.classList.remove('open');
+                                tipoWrapMob.classList.remove('open');
                             });
                         }
 
                         const filtroBtnsMobile = panelElem.querySelectorAll('.btn-filtro-tipo-mobile');
                         filtroBtnsMobile.forEach(btn => {
                             btn.addEventListener('click', function () {
-                                filtroBtnsMobile.forEach(b => { b.classList.remove('active'); b.classList.remove('selected'); });
-                                this.classList.add('active');
-                                this.classList.add('selected');
-                                const tipoSel = this.getAttribute('data-tipo');
+                                this.classList.toggle('selected');
+                                this.classList.toggle('active');
+                                const seleccionados = Array.from(panelElem.querySelectorAll('.btn-filtro-tipo-mobile.selected'))
+                                    .map(el => el.getAttribute('data-tipo'));
                                 if (tipoToggleMobLabel) {
-                                    tipoToggleMobLabel.textContent = tipoSel === 'all' ? '🏠 Tipo de inmueble' : '🏠 ' + this.textContent.trim();
-                                }
-                                if (tipoToggleMob && tipoDropdownMob) {
-                                    tipoToggleMob.classList.remove('open');
-                                    tipoDropdownMob.classList.remove('open');
-                                }
-                                if (tipoSel === 'all') {
-                                    filteredList = inmuebles.slice();
-                                } else {
-                                    filteredList = inmuebles.filter(item => item.TipoDeInmueble === tipoSel);
+                                    if (seleccionados.length === 0) {
+                                        tipoToggleMobLabel.textContent = 'Tipo de inmueble';
+                                    } else if (seleccionados.length === 1) {
+                                        tipoToggleMobLabel.textContent = seleccionados[0];
+                                    } else {
+                                        tipoToggleMobLabel.textContent = `Tipo de inmueble (${seleccionados.length})`;
+                                    }
                                 }
                                 filteredList = aplicarFiltrosMob();
                                 currentPage = 1;
                                 renderMobilePage();
-
                             });
                         });
 
@@ -2441,20 +2496,22 @@ function cargarInfoBarrioJSONP(barrioName) {
                                  Total de inmuebles: <span style="color:#9f7b45; font-size:20px;">${totalInmueblesDesk}</span>
                              </h3>
                              <div id="filtros-tipos-desk" style="display:flex; justify-content:center; margin-bottom:14px;">
-                               <div class="sort-wrap">
-                                 <button type="button" class="sort-toggle-btn" id="tipoToggleDesk" style="min-width:230px; justify-content:space-between;">
-                                   <span id="tipoToggleDeskLabel">🏠 Tipo de inmueble</span>
-                                   <span class="arrow">▾</span>
+                               <div class="mapa-tipo-wrap" id="tipoWrapDesk">
+                                 <button type="button" class="mapa-tipo-head" id="tipoToggleDesk" style="min-width:250px;">
+                                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d4a84b" stroke-width="1.8" style="flex-shrink:0;"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                                   <span id="tipoToggleDeskLabel" style="overflow:hidden; text-overflow:ellipsis;">Tipo de inmueble</span>
+                                   <span class="fn-arrow"></span>
                                  </button>
-                                 <ul class="sort-dropdown" id="tipoDropdownDesk" style="left:0; right:auto; min-width:100%; max-height:280px; overflow-y:auto; text-align:left;">`;
-
-                    // Opción “Todos los inmuebles”
-                    htmlDesk += `<li class="btn-filtro-tipo active selected" data-tipo="all">Todos los inmuebles (${inmuebles.length})</li>`;
+                                 <ul class="mapa-tipo-dropdown" id="tipoDropdownDesk" style="min-width:100%;">`;
 
                     // Opciones por tipo
                     Object.keys(countsDesk).forEach(tipo => {
                         const count = countsDesk[tipo];
-                        htmlDesk += `<li class="btn-filtro-tipo" data-tipo="${tipo}">${tipo} (${count})</li>`;
+                        htmlDesk += `<li class="btn-filtro-tipo mapa-fn-option" data-tipo="${tipo}">
+                                       <span class="mapa-fn-chk"></span>
+                                       <span>${tipo}</span>
+                                       <span class="mapa-fn-cnt">(${count})</span>
+                                     </li>`;
                     });
                     htmlDesk += `</ul></div></div></section>`;
 
@@ -2511,12 +2568,13 @@ function cargarInfoBarrioJSONP(barrioName) {
 
                     // Buscador dentro del barrio (escritorio): combina tipo activo + texto + orden
                     const aplicarFiltrosDesk = () => {
-                        const act = panelElem.querySelector('.btn-filtro-tipo.active');
-                        const tipoSel = act ? act.getAttribute('data-tipo') : 'all';
+                        const seleccionados = Array.from(panelElem.querySelectorAll('.btn-filtro-tipo.selected'))
+                            .map(el => (el.getAttribute('data-tipo') || '').trim())
+                            .filter(Boolean);
                         const inp = panelElem.querySelector('#busqueda-inmuebles-desk');
                         const q = inp ? inp.value : '';
                         const lista = inmuebles.filter(item =>
-                            (tipoSel === 'all' || (item.TipoDeInmueble || '').trim() === tipoSel.trim()) && inmuebleCoincideBusqueda(item, q));
+                            (seleccionados.length === 0 || seleccionados.includes((item.TipoDeInmueble || '').trim())) && inmuebleCoincideBusqueda(item, q));
                         return aplicarOrdenamientoDesk(lista);
                     };
                     const busquedaDesk = panelElem.querySelector('#busqueda-inmuebles-desk');
@@ -2537,18 +2595,20 @@ function cargarInfoBarrioJSONP(barrioName) {
                     filteredListDesk = inmuebles.slice();  // o tu lista base
                     renderDesktopPage(false);  // false: no hace scroll en la carga inicial
 
+                    const tipoWrapDesk = panelElem.querySelector('#tipoWrapDesk');
                     const tipoToggleDesk = panelElem.querySelector('#tipoToggleDesk');
                     const tipoDropdownDesk = panelElem.querySelector('#tipoDropdownDesk');
                     const tipoToggleDeskLabel = panelElem.querySelector('#tipoToggleDeskLabel');
-                    if (tipoToggleDesk && tipoDropdownDesk) {
+                    if (tipoWrapDesk && tipoToggleDesk && tipoDropdownDesk) {
                         tipoToggleDesk.addEventListener('click', function (e) {
                             e.stopPropagation();
-                            tipoToggleDesk.classList.toggle('open');
-                            tipoDropdownDesk.classList.toggle('open');
+                            tipoWrapDesk.classList.toggle('open');
+                        });
+                        tipoDropdownDesk.addEventListener('click', function (e) {
+                            e.stopPropagation();
                         });
                         document.addEventListener('click', function () {
-                            tipoToggleDesk.classList.remove('open');
-                            tipoDropdownDesk.classList.remove('open');
+                            tipoWrapDesk.classList.remove('open');
                         });
                     }
 
@@ -2557,23 +2617,18 @@ function cargarInfoBarrioJSONP(barrioName) {
                     panelElem.querySelectorAll('.btn-filtro-tipo').forEach(btn => {
                         btn.addEventListener('click', evt => {
                             evt.preventDefault();
-                            // Marcar activo
-                            panelElem.querySelectorAll('.btn-filtro-tipo').forEach(b => { b.classList.remove('active'); b.classList.remove('selected'); });
-                            btn.classList.add('active');
-                            btn.classList.add('selected');
-                            // Filtrar lista
-                            const tipoSel = btn.getAttribute('data-tipo');
+                            btn.classList.toggle('selected');
+                            btn.classList.toggle('active');
+                            const seleccionados = Array.from(panelElem.querySelectorAll('.btn-filtro-tipo.selected'))
+                                .map(el => el.getAttribute('data-tipo'));
                             if (tipoToggleDeskLabel) {
-                                tipoToggleDeskLabel.textContent = tipoSel === 'all' ? '🏠 Tipo de inmueble' : '🏠 ' + btn.textContent.trim();
-                            }
-                            if (tipoToggleDesk && tipoDropdownDesk) {
-                                tipoToggleDesk.classList.remove('open');
-                                tipoDropdownDesk.classList.remove('open');
-                            }
-                            if (tipoSel === 'all') {
-                                filteredListDesk = inmuebles.slice();
-                            } else {
-                                filteredListDesk = inmuebles.filter(item => (item.TipoDeInmueble || '').trim() === tipoSel.trim());
+                                if (seleccionados.length === 0) {
+                                    tipoToggleDeskLabel.textContent = 'Tipo de inmueble';
+                                } else if (seleccionados.length === 1) {
+                                    tipoToggleDeskLabel.textContent = seleccionados[0];
+                                } else {
+                                    tipoToggleDeskLabel.textContent = `Tipo de inmueble (${seleccionados.length})`;
+                                }
                             }
                             filteredListDesk = aplicarFiltrosDesk();
                             currentPageDesk = 1;
