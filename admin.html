@@ -965,13 +965,22 @@ select.estado-badge option, select.badge option { background:#18181b; color:#fff
 .prop-card:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0px rgba(0,0,0,0.3),inset 1px 1px 0px rgba(212,168,75,0.3),inset -1px -1px 0px rgba(0,0,0,0.3);}
 .prop-card.selected{background:rgba(212,168,75,.08);box-shadow:inset 3px 3px 6px rgba(0,0,0,0.6),inset -1px -1px 0px rgba(212,168,75,0.3);}
 .prop-card img{width:100%;height:110px;object-fit:cover;}
-.admin-carrusel-wrap{position:relative;width:100%;height:110px;overflow:hidden;background:#0d0d0f;touch-action:pan-y;user-select:none;}
-.admin-carrusel-wrap img{width:100%;height:110px;object-fit:cover;display:block;pointer-events:none;border-radius:0;}
-.admin-carrusel-btn{position:absolute;top:0;background:none;border:none;color:#fff;font-size:32px;line-height:1;width:24%;height:100%;cursor:pointer;z-index:4;display:flex;align-items:center;transition:opacity .2s;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 4px rgba(0,0,0,.85);opacity:.85;}
+.admin-carrusel-outer{position:relative;background:#141414;overflow:hidden;user-select:none;}
+.admin-carrusel-wrap{position:relative;width:100%;height:150px;overflow:hidden;background:#0d0d0f;touch-action:pan-y;user-select:none;}
+.admin-carrusel-wrap img{width:100% !important;height:100% !important;object-fit:cover;display:block;pointer-events:none;border-radius:0 !important;}
+.admin-carrusel-btn{position:absolute;top:0;background:none !important;border:none !important;color:#fff !important;font-size:36px !important;line-height:1 !important;width:22%;height:100%;cursor:pointer;z-index:4;display:flex;align-items:center;transition:opacity .2s;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 4px rgba(0,0,0,.85);opacity:.85;padding:0;margin:0;box-shadow:none !important;}
 .admin-carrusel-btn:hover{opacity:1;}
-.admin-carrusel-prev{left:0;justify-content:flex-start;padding-left:6px;}
-.admin-carrusel-next{right:0;justify-content:flex-end;padding-right:6px;}
-.admin-carrusel-counter{position:absolute;bottom:5px;left:6px;background:rgba(0,0,0,.58);color:#fff;font-size:10px;font-weight:600;padding:1px 6px;border-radius:8px;z-index:4;pointer-events:none;}
+.admin-carrusel-prev{left:0;justify-content:flex-start;padding-left:6px !important;}
+.admin-carrusel-next{right:0;justify-content:flex-end;padding-right:6px !important;}
+.admin-carrusel-counter{position:absolute;bottom:6px;left:8px;background:rgba(0,0,0,.62);color:#fff;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:12px;z-index:4;pointer-events:none;}
+.admin-carrusel-miniaturas{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px;background:#181818;}
+.admin-carrusel-min{width:100% !important;height:40px !important;object-fit:cover;border-radius:4px !important;border:1px solid transparent;opacity:.5;cursor:pointer;display:block;transition:all .2s ease;}
+.admin-carrusel-min.activa{border-color:#d4a84b !important;opacity:1;box-shadow:0 0 6px rgba(212,168,75,.4);}
+.admin-carrusel-min:hover{opacity:.9;}
+@media (max-width:768px){
+  .admin-carrusel-wrap{height:125px;}
+  .admin-carrusel-min{height:34px !important;}
+}
 .prop-card-body{padding:6px 10px 10px 10px;}
 .prop-card-code{font-size:11px;color:#8c8c8c;margin-bottom:2px;}
 .prop-card-name{font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;line-height:1.3;}
@@ -8243,18 +8252,35 @@ function obtenerFotosPropAdmin(d) {
   return list;
 }
 
-function adminCardCarMove(cardId, delta) {
+function adminCardCarGoTo(cardId, idx) {
   const state = window._adminCardCarousels && window._adminCardCarousels[cardId];
-  if (!state || state.fotos.length <= 1) return;
-  state.idx = (state.idx + delta + state.fotos.length) % state.fotos.length;
+  if (!state || !state.fotos.length) return;
+  const n = state.fotos.length;
+  state.idx = ((idx % n) + n) % n;
   const imgEl = document.getElementById('admImg_' + cardId);
   if (imgEl) imgEl.src = state.fotos[state.idx];
   const cntEl = document.getElementById('admCnt_' + cardId);
-  if (cntEl) cntEl.textContent = (state.idx + 1) + ' / ' + state.fotos.length;
+  if (cntEl) cntEl.textContent = (state.idx + 1) + ' / ' + n;
+  const minDiv = document.getElementById('admMin_' + cardId);
+  if (minDiv && n > 1) {
+    let start = Math.max(0, state.idx - 1);
+    if (start + 4 > n) start = Math.max(0, n - 4);
+    let minHtml = '';
+    for (let i = start; i < start + 4 && i < n; i++) {
+      minHtml += `<img src="${state.fotos[i]}" class="admin-carrusel-min ${i === state.idx ? 'activa' : ''}" onclick="event.stopPropagation(); adminCardCarGoTo('${cardId}', ${i})" loading="lazy" alt="Miniatura ${i + 1}" onerror="this.src='https://i.imgur.com/Pc9M3I8.png'"/>`;
+    }
+    minDiv.innerHTML = minHtml;
+  }
+}
+
+function adminCardCarMove(cardId, delta) {
+  const state = window._adminCardCarousels && window._adminCardCarousels[cardId];
+  if (!state || state.fotos.length <= 1) return;
+  adminCardCarGoTo(cardId, state.idx + delta);
 }
 
 function adminCarPointerDown(e, cardId) {
-  if (e.target.closest('.admin-carrusel-btn') || e.target.closest('.prop-card-selector')) return;
+  if (e.target.closest('.admin-carrusel-btn') || e.target.closest('.prop-card-selector') || e.target.closest('.admin-carrusel-miniaturas')) return;
   window._adminCarDrag = { cardId: cardId, x: e.clientX != null ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0) };
 }
 
@@ -8276,13 +8302,22 @@ function buildAdminPropImgHTML(d, cardId) {
   const fotos = obtenerFotosPropAdmin(d);
   window._adminCardCarousels[cardId] = { fotos: fotos, idx: 0 };
   const hasMulti = fotos.length > 1;
-  return `<div class="admin-carrusel-wrap" onpointerdown="adminCarPointerDown(event, '${cardId}')" onpointerup="adminCarPointerUp(event, '${cardId}')" ontouchstart="adminCarPointerDown(event, '${cardId}')" ontouchend="adminCarPointerUp(event, '${cardId}')">
-    <img id="admImg_${cardId}" src="${fotos[0]}" loading="lazy" draggable="false" onerror="this.src='https://i.imgur.com/Pc9M3I8.png'"/>
-    ${hasMulti ? `
-      <span id="admCnt_${cardId}" class="admin-carrusel-counter">1 / ${fotos.length}</span>
-      <button type="button" class="admin-carrusel-btn admin-carrusel-prev" onclick="event.stopPropagation(); adminCardCarMove('${cardId}', -1)" title="Foto anterior">&#8249;</button>
-      <button type="button" class="admin-carrusel-btn admin-carrusel-next" onclick="event.stopPropagation(); adminCardCarMove('${cardId}', 1)" title="Siguiente foto">&#8250;</button>
-    ` : ''}
+  let minHtml = '';
+  if (hasMulti) {
+    minHtml = `<div id="admMin_${cardId}" class="admin-carrusel-miniaturas" onclick="event.stopPropagation()">` +
+      fotos.slice(0, 4).map((url, i) => `<img src="${url}" class="admin-carrusel-min ${i === 0 ? 'activa' : ''}" onclick="event.stopPropagation(); adminCardCarGoTo('${cardId}', ${i})" loading="lazy" alt="Miniatura ${i + 1}" onerror="this.src='https://i.imgur.com/Pc9M3I8.png'"/>`).join('') +
+      `</div>`;
+  }
+  return `<div class="admin-carrusel-outer">
+    <div class="admin-carrusel-wrap" onpointerdown="adminCarPointerDown(event, '${cardId}')" onpointerup="adminCarPointerUp(event, '${cardId}')" ontouchstart="adminCarPointerDown(event, '${cardId}')" ontouchend="adminCarPointerUp(event, '${cardId}')">
+      <img id="admImg_${cardId}" src="${fotos[0]}" loading="lazy" draggable="false" onerror="this.src='https://i.imgur.com/Pc9M3I8.png'"/>
+      ${hasMulti ? `
+        <span id="admCnt_${cardId}" class="admin-carrusel-counter">1 / ${fotos.length}</span>
+        <button type="button" class="admin-carrusel-btn admin-carrusel-prev" onclick="event.stopPropagation(); adminCardCarMove('${cardId}', -1)" title="Foto anterior">&#8249;</button>
+        <button type="button" class="admin-carrusel-btn admin-carrusel-next" onclick="event.stopPropagation(); adminCardCarMove('${cardId}', 1)" title="Siguiente foto">&#8250;</button>
+      ` : ''}
+    </div>
+    ${minHtml}
   </div>`;
 }
 
