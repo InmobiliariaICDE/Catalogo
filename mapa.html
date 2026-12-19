@@ -3311,7 +3311,9 @@ function cargarInfoBarrioJSONP(barrioName) {
             const contentDiv = document.getElementById('modalContent');
             if (!contentDiv) return;
             const codigo = item.Codigo || item['Código'] || '';
-            const barrio = (item.Barrio || item['Barrio'] || item.Zona || item['Zona'] || '').trim();
+            const barrioSeleccionado = (typeof selectedFeature !== 'undefined' && selectedFeature && selectedFeature.properties && selectedFeature.properties.name) ? String(selectedFeature.properties.name).trim() : '';
+            const barrioItem = String(item.Barrio || item['Barrio'] || '').trim();
+            const barrio = barrioItem || barrioSeleccionado;
             const waNumber = '573208762117';
             const mensaje = `Hola ICDE, quiero solicitar acceso al inventario completo (incluyendo propiedades Premium)${barrio ? ` del barrio ${barrio}` : ''} (vi el código ${codigo}). ¿Me brindan más información?`;
             const waLink = `https://wa.me/${waNumber}?text=${encodeURIComponent(mensaje)}`;
