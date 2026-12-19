@@ -2213,6 +2213,9 @@ function cargarInfoBarrioJSONP(barrioName) {
                 // Detectar móvil vs escritorio
                 const esMovil = window.innerWidth <= 768;
 
+                // Guardar lista completa del barrio actual (móvil y escritorio) para totales del modal Premium
+                window._mapaBarrioInmuebles = Array.isArray(inmuebles) ? inmuebles : [];
+
                 if (esMovil) {
                     // ======== VERSIÓN MÓVIL ========
                     htmlPanel += `<div class="tabs-container" style="display:flex; flex-direction:column; height:100%;">`;
@@ -2232,8 +2235,6 @@ function cargarInfoBarrioJSONP(barrioName) {
                     // Contenido de pestañas
                     htmlPanel += `<div class="tabs-content" style="padding:8px 0;">`;
 
-                    // Guardar lista completa del barrio actual para totales del modal Premium
-                    window._mapaBarrioInmuebles = Array.isArray(inmuebles) ? inmuebles : [];
                     // --- TAB Inmuebles ---
                     htmlPanel += `<div class="tab-content active" id="tab-inmuebles">`;
                     if (inmuebles.length === 0) {
