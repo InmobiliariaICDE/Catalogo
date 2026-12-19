@@ -3035,6 +3035,17 @@ function cargarInfoBarrioJSONP(barrioName) {
             }
         }
 
+        function buildResumenInmuebles(items) {
+            const countsByTipo = {};
+            (items || []).forEach(it => {
+                const t = String(it['Tipo de inmueble'] || it.TipoInmueble || it.TipoDeInmueble || '').trim();
+                if (t) countsByTipo[t] = (countsByTipo[t] || 0) + 1;
+            });
+            const ordered = {};
+            Object.keys(countsByTipo).sort((a, b) => countsByTipo[b] - countsByTipo[a]).forEach(k => { ordered[k] = countsByTipo[k]; });
+            return { totalInmuebles: (items || []).length, countsByTipo: ordered };
+        }
+
         function renderSectoresPanelHome() {
             const panelElem = document.getElementById('panel-contenido');
             if (!panelElem) return;
@@ -3044,7 +3055,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                 barrioName: 'Neiva · Inventario por Sectores',
                 general: {},
                 amenidades: [],
-                resumenInmuebles: { totalInmuebles: items.length },
+                resumenInmuebles: buildResumenInmuebles(items),
                 inmuebles: items
             });
             const nav = document.createElement('div');
@@ -3219,7 +3230,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                 barrioName: sec.name,
                 general: {},
                 amenidades: [],
-                resumenInmuebles: { totalInmuebles: items.length },
+                resumenInmuebles: buildResumenInmuebles(items),
                 inmuebles: items
             });
             const panelElem = document.getElementById('panel-contenido');
@@ -3264,7 +3275,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                 barrioName: 'Comuna ' + num,
                 general: {},
                 amenidades: [],
-                resumenInmuebles: { totalInmuebles: items.length },
+                resumenInmuebles: buildResumenInmuebles(items),
                 inmuebles: items
             });
             const panelElem = document.getElementById('panel-contenido');
