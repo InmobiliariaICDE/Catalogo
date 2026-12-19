@@ -3415,6 +3415,25 @@ function cargarInfoBarrioJSONP(barrioName) {
             if (overlay) overlay.style.display = 'flex';
         }
 
+        // Precios de acceso por barrio (en COP). Puedes personalizar barrios específicos aquí:
+        const PRECIOS_BARRIOS_PREMIUM = {
+            // 'las granjas': 39000,
+            // 'altico': 45000,
+        };
+        const PRECIO_BARRIO_DEFAULT = 39000;
+
+        function obtenerPrecioBarrioPremium(barrio) {
+            const clave = String(barrio || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .trim();
+            const valor = (clave && PRECIOS_BARRIOS_PREMIUM[clave] != null)
+                ? PRECIOS_BARRIOS_PREMIUM[clave]
+                : PRECIO_BARRIO_DEFAULT;
+            return '$' + Number(valor).toLocaleString('es-CO');
+        }
+
         function abrirModalExterno(item) {
             const contentDiv = document.getElementById('modalContent');
             if (!contentDiv) return;
@@ -3422,8 +3441,10 @@ function cargarInfoBarrioJSONP(barrioName) {
             const barrioSeleccionado = (typeof selectedFeature !== 'undefined' && selectedFeature && selectedFeature.properties && selectedFeature.properties.name) ? String(selectedFeature.properties.name).trim() : '';
             const barrioItem = String(item.Barrio || item['Barrio'] || '').trim();
             const barrio = barrioItem || barrioSeleccionado;
+            const totalBarrio = Array.isArray(window._mapaInmuebles) ? window._mapaInmuebles.length : 0;
+            const precioFmt = obtenerPrecioBarrioPremium(barrio);
             const waNumber = '573208762117';
-            const mensaje = `Hola ICDE, quiero solicitar acceso al inventario completo (incluyendo propiedades Premium)${barrio ? ` del barrio ${barrio}` : ''} (vi el código ${codigo}). ¿Me brindan más información?`;
+            const mensaje = `Hola ICDE, quiero desbloquear el inventario completo${barrio ? ` del barrio ${barrio}` : ''}${totalBarrio ? ` (${totalBarrio} inmuebles)` : ''} por ${precioFmt} COP (vi el código ${codigo}). ¿Me envían los datos para el pago?`;
             const waLink = `https://wa.me/${waNumber}?text=${encodeURIComponent(mensaje)}`;
             let html = `
               <div style="text-align:center; color:#e5e7eb; padding:8px 6px 4px; max-width:520px; margin:0 auto;">
@@ -3439,8 +3460,17 @@ function cargarInfoBarrioJSONP(barrioName) {
                 <p style="font-size:13.5px; line-height:1.65; color:#cbd5e1; margin:0 0 16px;">
                   Nuestro inventario se <strong style="color:#ffffff;">actualiza cada mes desde hace 5 años</strong>, lo que nos permite tener en el radar <strong style="color:#ffffff;">propiedades que ya no tienen aviso en fachada ni en portales</strong> —información exclusiva que no encuentras en ninguna otra parte— para que compares todas las alternativas y tengas la tranquilidad de asegurar <strong style="color:#d4a84b;">la mejor oportunidad real del mercado</strong>.
                 </p>
-                <div style="display:inline-block; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:6px 14px; font-size:12.5px; color:#e2e8f0; margin-bottom:18px;">
-                  <strong>Código de referencia:</strong> <span style="color:#d4a84b; font-weight:700;">${codigo || '—'}</span>
+                <div style="background:linear-gradient(135deg, rgba(212,168,75,0.14), rgba(255,255,255,0.03)); border:1px solid rgba(212,168,75,0.42); border-radius:14px; padding:13px 18px; margin:0 auto 18px; max-width:400px; box-sizing:border-box;">
+                  <div style="font-size:12.5px; color:#e2e8f0; font-weight:600; margin-bottom:4px;">
+                    Acceso completo${barrio ? ` a <span style="color:#d4a84b;">${barrio}</span>` : ''}${totalBarrio ? ` <span style="color:#94a3b8;">(${totalBarrio} inmuebles)</span>` : ''}
+                  </div>
+                  <div style="display:flex; align-items:baseline; justify-content:center; gap:8px; margin-bottom:6px;">
+                    <span style="font-size:24px; font-weight:800; color:#ffffff; letter-spacing:0.01em;">${precioFmt} COP</span>
+                    <span style="font-size:11.5px; color:#d4a84b; font-weight:600;">· Pago único</span>
+                  </div>
+                  <div style="font-size:11.5px; color:#94a3b8; border-top:1px solid rgba(255,255,255,0.08); padding-top:6px;">
+                    Código de referencia: <strong style="color:#d4a84b;">${codigo || '—'}</strong>
+                  </div>
                 </div>
                 <div>
                   <a id="modalBotonWhatsapp" href="${waLink}" target="_blank" rel="noopener noreferrer"
