@@ -965,6 +965,13 @@ select.estado-badge option, select.badge option { background:#18181b; color:#fff
 .prop-card:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0px rgba(0,0,0,0.3),inset 1px 1px 0px rgba(212,168,75,0.3),inset -1px -1px 0px rgba(0,0,0,0.3);}
 .prop-card.selected{background:rgba(212,168,75,.08);box-shadow:inset 3px 3px 6px rgba(0,0,0,0.6),inset -1px -1px 0px rgba(212,168,75,0.3);}
 .prop-card img{width:100%;height:110px;object-fit:cover;}
+.admin-carrusel-wrap{position:relative;width:100%;height:110px;overflow:hidden;background:#0d0d0f;touch-action:pan-y;user-select:none;}
+.admin-carrusel-wrap img{width:100%;height:110px;object-fit:cover;display:block;pointer-events:none;border-radius:0;}
+.admin-carrusel-btn{position:absolute;top:0;background:none;border:none;color:#fff;font-size:32px;line-height:1;width:24%;height:100%;cursor:pointer;z-index:4;display:flex;align-items:center;transition:opacity .2s;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 4px rgba(0,0,0,.85);opacity:.85;}
+.admin-carrusel-btn:hover{opacity:1;}
+.admin-carrusel-prev{left:0;justify-content:flex-start;padding-left:6px;}
+.admin-carrusel-next{right:0;justify-content:flex-end;padding-right:6px;}
+.admin-carrusel-counter{position:absolute;bottom:5px;left:6px;background:rgba(0,0,0,.58);color:#fff;font-size:10px;font-weight:600;padding:1px 6px;border-radius:8px;z-index:4;pointer-events:none;}
 .prop-card-body{padding:6px 10px 10px 10px;}
 .prop-card-code{font-size:11px;color:#8c8c8c;margin-bottom:2px;}
 .prop-card-name{font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;line-height:1.3;}
@@ -6057,10 +6064,10 @@ function renderEditFiltrosGrid(lista){
     const img = (d['Imagenes']||'').split('|')[0].trim() || d['Image'] || 'https://i.imgur.com/Pc9M3I8.png';
     const isDestacada = ["Directo", "Verbal"].includes(d["Contrato"]);
     html += `
-      <div class="prop-card ${sel?'selected':''} ${isDestacada?'recomendado':''}" style="min-height:auto;" onclick="abrirModalProp('${eq(cod)}')">
+      <div class="prop-card ${sel?'selected':''} ${isDestacada?'recomendado':''}" style="min-height:auto;" onclick="if(window._adminCarSwiped) return; abrirModalProp('${eq(cod)}')">
         ${isDestacada ? '<div class="ribbon"><span>Exclusiva</span></div>' : ''}
         <div class="prop-card-selector" onclick="event.stopPropagation(); toggleProp('${eq(cod)}', this.parentElement)">${sel?'✓':'+'}</div>
-        <img src="${img}" style="height:110px; width:100%; object-fit:cover; border-radius:8px;"/>
+        ${buildAdminPropImgHTML(d, 'adm_ef_' + eq(cod).replace(/[^a-zA-Z0-9_-]/g, '_'))}
         <div class="prop-card-body" style="padding:4px 0 8px 0;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
             <div style="font-weight:bold; color:#8c8c8c; font-size:14px;">Código: ${cod}</div>
@@ -8228,6 +8235,57 @@ function borrarSeleccion(){
 /* ═══════════════════════════════════════════════
    PROPS GRID
 ═══════════════════════════════════════════════ */
+function obtenerFotosPropAdmin(d) {
+  const raw = String(d['Imagenes'] || '').replace(/[\r\n]/g, '');
+  const list = raw ? raw.split('|').map(u => u.trim()).filter(u => u.length > 5) : [];
+  if (!list.length && d['Image']) list.push(String(d['Image']).trim());
+  if (!list.length) list.push('https://i.imgur.com/Pc9M3I8.png');
+  return list;
+}
+
+function adminCardCarMove(cardId, delta) {
+  const state = window._adminCardCarousels && window._adminCardCarousels[cardId];
+  if (!state || state.fotos.length <= 1) return;
+  state.idx = (state.idx + delta + state.fotos.length) % state.fotos.length;
+  const imgEl = document.getElementById('admImg_' + cardId);
+  if (imgEl) imgEl.src = state.fotos[state.idx];
+  const cntEl = document.getElementById('admCnt_' + cardId);
+  if (cntEl) cntEl.textContent = (state.idx + 1) + ' / ' + state.fotos.length;
+}
+
+function adminCarPointerDown(e, cardId) {
+  if (e.target.closest('.admin-carrusel-btn') || e.target.closest('.prop-card-selector')) return;
+  window._adminCarDrag = { cardId: cardId, x: e.clientX != null ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0) };
+}
+
+function adminCarPointerUp(e, cardId) {
+  const d = window._adminCarDrag;
+  window._adminCarDrag = null;
+  if (!d || d.cardId !== cardId) return;
+  const endX = e.clientX != null ? e.clientX : (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : d.x);
+  const diff = endX - d.x;
+  if (Math.abs(diff) > 28) {
+    window._adminCarSwiped = true;
+    setTimeout(() => { window._adminCarSwiped = false; }, 160);
+    adminCardCarMove(cardId, diff < 0 ? 1 : -1);
+  }
+}
+
+function buildAdminPropImgHTML(d, cardId) {
+  window._adminCardCarousels = window._adminCardCarousels || {};
+  const fotos = obtenerFotosPropAdmin(d);
+  window._adminCardCarousels[cardId] = { fotos: fotos, idx: 0 };
+  const hasMulti = fotos.length > 1;
+  return `<div class="admin-carrusel-wrap" onpointerdown="adminCarPointerDown(event, '${cardId}')" onpointerup="adminCarPointerUp(event, '${cardId}')" ontouchstart="adminCarPointerDown(event, '${cardId}')" ontouchend="adminCarPointerUp(event, '${cardId}')">
+    <img id="admImg_${cardId}" src="${fotos[0]}" loading="lazy" draggable="false" onerror="this.src='https://i.imgur.com/Pc9M3I8.png'"/>
+    ${hasMulti ? `
+      <span id="admCnt_${cardId}" class="admin-carrusel-counter">1 / ${fotos.length}</span>
+      <button type="button" class="admin-carrusel-btn admin-carrusel-prev" onclick="event.stopPropagation(); adminCardCarMove('${cardId}', -1)" title="Foto anterior">&#8249;</button>
+      <button type="button" class="admin-carrusel-btn admin-carrusel-next" onclick="event.stopPropagation(); adminCardCarMove('${cardId}', 1)" title="Siguiente foto">&#8250;</button>
+    ` : ''}
+  </div>`;
+}
+
 function renderPropsGrid(listaForzada){
   const el=document.getElementById('propsGrid'); if(!el) return;
   let lista = listaForzada || filtrarProps(nuevoLead.filtros, true);
@@ -8256,10 +8314,11 @@ function renderPropsGrid(listaForzada){
     const isDestacada = ["Directo", "Verbal"].includes(d["Contrato"]);
     const inmob = d['Inmobiliaria'] || '';
     
-    html += '<div class="prop-card' + (sel?' selected':'') + (isDestacada?' recomendado':'') + '" onclick="abrirModalProp(\'' + eq(cod) + '\')" onmouseenter="focusProperty(\'' + eq(cod) + '\')">';
+    const imgCardId = 'adm_pg_' + i + '_' + cod.replace(/[^a-zA-Z0-9_-]/g, '_');
+    html += '<div class="prop-card' + (sel?' selected':'') + (isDestacada?' recomendado':'') + '" onclick="if(window._adminCarSwiped) return; abrirModalProp(\'' + eq(cod) + '\')" onmouseenter="focusProperty(\'' + eq(cod) + '\')">';
     if(isDestacada) html += '<div class="ribbon"><span>Exclusiva</span></div>';
     html += '<div class="prop-card-selector" onclick="event.stopPropagation(); toggleProp(\'' + eq(cod) + '\', this.parentElement)">' + (sel?'✓':'+') + '</div>';
-    html += '<img src="' + img + '" loading="lazy" onerror="this.src=\'https://i.imgur.com/Pc9M3I8.png\'"/>';
+    html += buildAdminPropImgHTML(d, imgCardId);
     html += '<div class="prop-card-body" style="padding:6px 10px 10px 10px;">';
     html += '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">';
     html += '<div class="prop-card-code" style="font-weight:bold; color:#8c8c8c; font-size:14px;">Código: ' + cod + '</div>';
