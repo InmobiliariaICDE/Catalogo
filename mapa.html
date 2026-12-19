@@ -1991,9 +1991,6 @@ function cargarInfoBarrioJSONP(barrioName) {
 
             const panelElem = document.getElementById('panel-contenido');
             const inmuebles = Array.isArray(response.inmuebles) ? response.inmuebles : [];
-            const barrioActivoNombre = (response.barrio || (typeof selectedFeature !== 'undefined' && selectedFeature && selectedFeature.properties && selectedFeature.properties.name) || '').trim();
-            window._barrioActivoNombre = barrioActivoNombre;
-            window._barrioActivoTotal = inmuebles.length;
             let filteredList = inmuebles.slice();
             let currentPage = 1;
             const pageSize = 12;
@@ -2244,8 +2241,6 @@ function cargarInfoBarrioJSONP(barrioName) {
                         const totalInmueblesMobile = (resumen.totalInmuebles != null)
                             ? resumen.totalInmuebles
                             : inmuebles.length;
-                        const precioBarrioMob = formatearPrecioCOP(obtenerPrecioBarrio(barrioActivoNombre, totalInmueblesMobile));
-                        const barrioEscMob = String(barrioActivoNombre || '').replace(/'/g, "\\'");
                         htmlPanel += `<div id="seccion-filtros-mobile" style="margin:8px 0;">`;
                         htmlPanel += `<h3 style="
                                                 text-align:center;
@@ -2292,7 +2287,7 @@ function cargarInfoBarrioJSONP(barrioName) {
       <li data-val="mejorRentabilidad">Mayor rentabilidad</li>
     </ul>
   </div>
-</div><div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:2px 0 6px;"><span style="color:#ccc; font-size:14px; font-weight:600;">Lista de inmuebles</span><span id="contadorListaMob" style="background:rgba(212,168,75,0.16); border:1px solid rgba(212,168,75,0.45); color:#d4a84b; font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px;">${inmuebles.length} inmuebles</span><button type="button" onclick="abrirModalExterno({ Barrio: '${barrioEscMob}', Codigo: '', _totalInmuebles: ${totalInmueblesMobile} })" style="margin-left:auto; flex-shrink:0; display:inline-flex; align-items:center; gap:5px; background:rgba(212,168,75,0.14); border:1px solid rgba(212,168,75,0.55); color:#f5d78e; font-family:Outfit,sans-serif; font-size:11.5px; font-weight:700; padding:4px 10px; border-radius:999px; cursor:pointer; white-space:nowrap;">🔓 Desbloquear · ${precioBarrioMob}</button></div><div id="grid-inmuebles-mobile" class="grid-inmuebles" style="margin-top:8px;"></div>`;
+</div><div style="display:flex; align-items:center; gap:8px; margin:2px 0 6px;"><span style="color:#ccc; font-size:14px; font-weight:600;">Lista de inmuebles</span><span id="contadorListaMob" style="background:rgba(212,168,75,0.16); border:1px solid rgba(212,168,75,0.45); color:#d4a84b; font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px;">${inmuebles.length} inmuebles</span></div><div id="grid-inmuebles-mobile" class="grid-inmuebles" style="margin-top:8px;"></div>`;
                         htmlPanel += `<div id="pagination-mobile" style="display:flex; justify-content:center; align-items:center; margin:8px 0;"></div>`;
                     }
                     htmlPanel += `</div>`; // cierre tab-inmuebles
@@ -2493,8 +2488,6 @@ function cargarInfoBarrioJSONP(barrioName) {
                     const totalInmueblesDesk = (resumen.totalInmuebles != null)
                         ? resumen.totalInmuebles
                         : inmuebles.length;
-                    const precioBarrioDesk = formatearPrecioCOP(obtenerPrecioBarrio(barrioActivoNombre, totalInmueblesDesk));
-                    const barrioEscDesk = String(barrioActivoNombre || '').replace(/'/g, "\\'");
                     const countsDesk = resumen.countsByTipo || {};
                     htmlDesk += `<section id="seccion-filtros">
                             <h3 style="
@@ -2539,7 +2532,7 @@ function cargarInfoBarrioJSONP(barrioName) {
     </ul>
   </div>
 </div>
-                                    <h3 style="color:#ccc; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">Lista de inmuebles <span id="contadorListaDesk" style="background:rgba(212,168,75,0.16); border:1px solid rgba(212,168,75,0.45); color:#d4a84b; font-size:12px; font-weight:700; padding:2px 10px; border-radius:999px;">${inmuebles.length} inmueble${inmuebles.length === 1 ? '' : 's'}</span><button type="button" onclick="abrirModalExterno({ Barrio: '${barrioEscDesk}', Codigo: '', _totalInmuebles: ${totalInmueblesDesk} })" style="margin-left:auto; flex-shrink:0; display:inline-flex; align-items:center; gap:6px; background:rgba(212,168,75,0.14); border:1px solid rgba(212,168,75,0.55); color:#f5d78e; font-family:Outfit,sans-serif; font-size:12px; font-weight:700; padding:5px 13px; border-radius:999px; cursor:pointer; white-space:nowrap; transition:all .15s ease;" onmouseover="this.style.background='rgba(212,168,75,0.24)'; this.style.transform='scale(1.02)';" onmouseout="this.style.background='rgba(212,168,75,0.14)'; this.style.transform='scale(1)';">🔓 Desbloquear · ${precioBarrioDesk}</button></h3>
+                                    <h3 style="color:#ccc; display:flex; align-items:center; gap:10px;">Lista de inmuebles <span id="contadorListaDesk" style="background:rgba(212,168,75,0.16); border:1px solid rgba(212,168,75,0.45); color:#d4a84b; font-size:12px; font-weight:700; padding:2px 10px; border-radius:999px;">${inmuebles.length} inmueble${inmuebles.length === 1 ? '' : 's'}</span></h3>
                                     <div id="grid-inmuebles-desk" class="grid-inmuebles" style="margin-top:8px;"></div>
                                     <div id="pagination-desk" style="display:flex; justify-content:center; align-items:center; margin:8px 0;"></div>
                                 </section>`;
@@ -3422,38 +3415,15 @@ function cargarInfoBarrioJSONP(barrioName) {
             if (overlay) overlay.style.display = 'flex';
         }
 
-        const PRECIOS_BARRIOS = {
-            // Precios personalizados por barrio (en COP), ej: 'Las Granjas': 49000
-        };
-
-        function obtenerPrecioBarrio(barrio, totalInmuebles) {
-            const key = String(barrio || '').trim().toLowerCase();
-            for (const k in PRECIOS_BARRIOS) {
-                if (k.trim().toLowerCase() === key) return PRECIOS_BARRIOS[k];
-            }
-            const total = Number(totalInmuebles) || 0;
-            if (total > 0) {
-                return Math.min(79000, Math.max(29000, Math.round(total) * 1000));
-            }
-            return 39000;
-        }
-
-        function formatearPrecioCOP(valor) {
-            return '$' + Number(valor || 0).toLocaleString('es-CO');
-        }
-
         function abrirModalExterno(item) {
             const contentDiv = document.getElementById('modalContent');
             if (!contentDiv) return;
             const codigo = item.Codigo || item['Código'] || '';
             const barrioSeleccionado = (typeof selectedFeature !== 'undefined' && selectedFeature && selectedFeature.properties && selectedFeature.properties.name) ? String(selectedFeature.properties.name).trim() : '';
             const barrioItem = String(item.Barrio || item['Barrio'] || '').trim();
-            const barrio = barrioItem || barrioSeleccionado || window._barrioActivoNombre || '';
-            const totalBarrio = item._totalInmuebles || (barrio && window._barrioActivoNombre && barrio.toLowerCase() === window._barrioActivoNombre.toLowerCase() ? window._barrioActivoTotal : 0);
-            const precioValor = obtenerPrecioBarrio(barrio, totalBarrio);
-            const precioFmt = formatearPrecioCOP(precioValor);
+            const barrio = barrioItem || barrioSeleccionado;
             const waNumber = '573208762117';
-            const mensaje = `Hola ICDE, quiero desbloquear el inventario completo${barrio ? ` del barrio ${barrio}` : ''} (${precioFmt} COP)${codigo ? ` — ref. código ${codigo}` : ''}. ¿Me envían los datos para el pago?`;
+            const mensaje = `Hola ICDE, quiero solicitar acceso al inventario completo (incluyendo propiedades Premium)${barrio ? ` del barrio ${barrio}` : ''} (vi el código ${codigo}). ¿Me brindan más información?`;
             const waLink = `https://wa.me/${waNumber}?text=${encodeURIComponent(mensaje)}`;
             let html = `
               <div style="text-align:center; color:#e5e7eb; padding:8px 6px 4px; max-width:520px; margin:0 auto;">
@@ -3469,21 +3439,15 @@ function cargarInfoBarrioJSONP(barrioName) {
                 <p style="font-size:13.5px; line-height:1.65; color:#cbd5e1; margin:0 0 16px;">
                   Nuestro inventario se <strong style="color:#ffffff;">actualiza cada mes desde hace 5 años</strong>, lo que nos permite tener en el radar <strong style="color:#ffffff;">propiedades que ya no tienen aviso en fachada ni en portales</strong> —información exclusiva que no encuentras en ninguna otra parte— para que compares todas las alternativas y tengas la tranquilidad de asegurar <strong style="color:#d4a84b;">la mejor oportunidad real del mercado</strong>.
                 </p>
-                <div style="background:rgba(212,168,75,0.08); border:1px solid rgba(212,168,75,0.38); border-radius:14px; padding:12px 16px; margin:0 auto 16px; max-width:360px;">
-                  <div style="font-size:12px; color:#cbd5e1; margin-bottom:4px;">
-                    Acceso completo${barrio ? ` a <strong style="color:#fff;">${barrio}</strong>` : ' al sector'}${totalBarrio ? ` (${totalBarrio} inmuebles)` : ''}
-                  </div>
-                  <div style="font-size:22px; font-weight:800; color:#d4a84b; letter-spacing:0.02em;">
-                    ${precioFmt} <span style="font-size:12px; font-weight:600; color:#94a3b8;">COP · Pago único</span>
-                  </div>
-                  ${codigo ? `<div style="font-size:11.5px; color:#94a3b8; margin-top:6px;">Código de referencia: <strong style="color:#e2e8f0;">${codigo}</strong></div>` : ''}
+                <div style="display:inline-block; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:6px 14px; font-size:12.5px; color:#e2e8f0; margin-bottom:18px;">
+                  <strong>Código de referencia:</strong> <span style="color:#d4a84b; font-weight:700;">${codigo || '—'}</span>
                 </div>
                 <div>
                   <a id="modalBotonWhatsapp" href="${waLink}" target="_blank" rel="noopener noreferrer"
                      style="display:inline-flex; align-items:center; justify-content:center; gap:8px; background:linear-gradient(135deg,#25d366,#128c7e); color:#ffffff; text-decoration:none; font-weight:700; font-size:14px; padding:12px 24px; border-radius:12px; box-shadow:0 6px 20px rgba(37,211,102,0.35); transition:transform 0.15s ease, filter 0.15s ease;"
                      onmouseover="this.style.transform='scale(1.03)'; this.style.filter='brightness(1.08)';"
                      onmouseout="this.style.transform='scale(1)'; this.style.filter='none';">
-                    📲 Desbloquear por ${precioFmt}
+                    📲 Solicitar acceso por WhatsApp
                   </a>
                 </div>
               </div>
