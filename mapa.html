@@ -2197,23 +2197,24 @@ function cargarInfoBarrioJSONP(barrioName) {
                                           </h3>`;
                         htmlPanel += `<div id="filtros-tipos-mobile" style="
                                                 display:flex;
-                                                flex-wrap:wrap;
-                                                gap:6px;
                                                 justify-content:center;
-                                                margin-top:4px;
-                                            ">`;
-                        // Botón "Todos los inmuebles" al inicio
-                        htmlPanel += `<button type="button" class="btn-filtro-tipo-mobile active" data-tipo="all">
-                                                Todos los inmuebles (${inmuebles.length})
-                                          </button>`;
+                                                margin-top:6px;
+                                                margin-bottom:4px;
+                                            ">
+                                              <div class="sort-wrap" style="width:100%; max-width:280px;">
+                                                <button type="button" class="sort-toggle-btn" id="tipoToggleMob" style="width:100%; justify-content:space-between;">
+                                                  <span id="tipoToggleMobLabel">🏠 Tipo de inmueble</span>
+                                                  <span class="arrow">▾</span>
+                                                </button>
+                                                <ul class="sort-dropdown" id="tipoDropdownMob" style="left:0; right:0; width:100%; max-height:260px; overflow-y:auto; text-align:left;">`;
+                        // Opción "Todos los inmuebles" al inicio
+                        htmlPanel += `<li class="btn-filtro-tipo-mobile active selected" data-tipo="all">Todos los inmuebles (${inmuebles.length})</li>`;
                         const countsMobile = resumen.countsByTipo || {};
                         Object.keys(countsMobile).forEach(tipo => {
                             const count = countsMobile[tipo];
-                            htmlPanel += `<button type="button" class="btn-filtro-tipo-mobile" data-tipo="${tipo}">
-                                                    ${tipo} (${count})
-                                              </button>`;
+                            htmlPanel += `<li class="btn-filtro-tipo-mobile" data-tipo="${tipo}">${tipo} (${count})</li>`;
                         });
-                        htmlPanel += `</div></div>`; // cierra filtros-tipos-mobile y seccion-filtros-mobile
+                        htmlPanel += `</ul></div></div>`; // cierra dropdown, sort-wrap, filtros-tipos-mobile y seccion-filtros-mobile
                         htmlPanel += `<div id="scroll-anchor" style="height:1px; scroll-margin-top:50px;"></div>`;;
                         // Contenedor para grid y paginación
                         htmlPanel += `<div id="ordenamiento-container" style="margin-bottom:13px; margin-top: 13px; display:flex; align-items:center; gap:8px; justify-content:space-between;">
@@ -2362,12 +2363,35 @@ function cargarInfoBarrioJSONP(barrioName) {
 
 
 
+                        const tipoToggleMob = panelElem.querySelector('#tipoToggleMob');
+                        const tipoDropdownMob = panelElem.querySelector('#tipoDropdownMob');
+                        const tipoToggleMobLabel = panelElem.querySelector('#tipoToggleMobLabel');
+                        if (tipoToggleMob && tipoDropdownMob) {
+                            tipoToggleMob.addEventListener('click', function (e) {
+                                e.stopPropagation();
+                                tipoToggleMob.classList.toggle('open');
+                                tipoDropdownMob.classList.toggle('open');
+                            });
+                            document.addEventListener('click', function () {
+                                tipoToggleMob.classList.remove('open');
+                                tipoDropdownMob.classList.remove('open');
+                            });
+                        }
+
                         const filtroBtnsMobile = panelElem.querySelectorAll('.btn-filtro-tipo-mobile');
                         filtroBtnsMobile.forEach(btn => {
                             btn.addEventListener('click', function () {
-                                filtroBtnsMobile.forEach(b => b.classList.remove('active'));
+                                filtroBtnsMobile.forEach(b => { b.classList.remove('active'); b.classList.remove('selected'); });
                                 this.classList.add('active');
+                                this.classList.add('selected');
                                 const tipoSel = this.getAttribute('data-tipo');
+                                if (tipoToggleMobLabel) {
+                                    tipoToggleMobLabel.textContent = tipoSel === 'all' ? '🏠 Tipo de inmueble' : '🏠 ' + this.textContent.trim();
+                                }
+                                if (tipoToggleMob && tipoDropdownMob) {
+                                    tipoToggleMob.classList.remove('open');
+                                    tipoDropdownMob.classList.remove('open');
+                                }
                                 if (tipoSel === 'all') {
                                     filteredList = inmuebles.slice();
                                 } else {
@@ -2416,21 +2440,23 @@ function cargarInfoBarrioJSONP(barrioName) {
                              ">
                                  Total de inmuebles: <span style="color:#9f7b45; font-size:20px;">${totalInmueblesDesk}</span>
                              </h3>
-                             <div id="filtros-tipos-desk" style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:12px;">`;
+                             <div id="filtros-tipos-desk" style="display:flex; justify-content:center; margin-bottom:14px;">
+                               <div class="sort-wrap">
+                                 <button type="button" class="sort-toggle-btn" id="tipoToggleDesk" style="min-width:230px; justify-content:space-between;">
+                                   <span id="tipoToggleDeskLabel">🏠 Tipo de inmueble</span>
+                                   <span class="arrow">▾</span>
+                                 </button>
+                                 <ul class="sort-dropdown" id="tipoDropdownDesk" style="left:0; right:auto; min-width:100%; max-height:280px; overflow-y:auto; text-align:left;">`;
 
-                    // Botón “Todos los inmuebles”
-                    htmlDesk += `<button type="button" class="btn-filtro-tipo active" data-tipo="all">
-                                         Todos los inmuebles (${inmuebles.length})
-                                     </button>`;
+                    // Opción “Todos los inmuebles”
+                    htmlDesk += `<li class="btn-filtro-tipo active selected" data-tipo="all">Todos los inmuebles (${inmuebles.length})</li>`;
 
-                    // Botones por tipo
+                    // Opciones por tipo
                     Object.keys(countsDesk).forEach(tipo => {
                         const count = countsDesk[tipo];
-                        htmlDesk += `<button type="button" class="btn-filtro-tipo" data-tipo="${tipo}">
-                                             ${tipo} (${count})
-                                          </button>`;
+                        htmlDesk += `<li class="btn-filtro-tipo" data-tipo="${tipo}">${tipo} (${count})</li>`;
                     });
-                    htmlDesk += `</div></section>`;
+                    htmlDesk += `</ul></div></div></section>`;
 
                     // Lista paginada escritorio
                     htmlDesk += `<section id="seccion-inmuebles">
@@ -2511,16 +2537,39 @@ function cargarInfoBarrioJSONP(barrioName) {
                     filteredListDesk = inmuebles.slice();  // o tu lista base
                     renderDesktopPage(false);  // false: no hace scroll en la carga inicial
 
+                    const tipoToggleDesk = panelElem.querySelector('#tipoToggleDesk');
+                    const tipoDropdownDesk = panelElem.querySelector('#tipoDropdownDesk');
+                    const tipoToggleDeskLabel = panelElem.querySelector('#tipoToggleDeskLabel');
+                    if (tipoToggleDesk && tipoDropdownDesk) {
+                        tipoToggleDesk.addEventListener('click', function (e) {
+                            e.stopPropagation();
+                            tipoToggleDesk.classList.toggle('open');
+                            tipoDropdownDesk.classList.toggle('open');
+                        });
+                        document.addEventListener('click', function () {
+                            tipoToggleDesk.classList.remove('open');
+                            tipoDropdownDesk.classList.remove('open');
+                        });
+                    }
+
                     // === Listeners de filtros escritorio ===
                     // Cuando el usuario cambie el filtro, restablecemos paginación y sí hacemos scroll.
                     panelElem.querySelectorAll('.btn-filtro-tipo').forEach(btn => {
                         btn.addEventListener('click', evt => {
                             evt.preventDefault();
                             // Marcar activo
-                            panelElem.querySelectorAll('.btn-filtro-tipo').forEach(b => b.classList.remove('active'));
+                            panelElem.querySelectorAll('.btn-filtro-tipo').forEach(b => { b.classList.remove('active'); b.classList.remove('selected'); });
                             btn.classList.add('active');
+                            btn.classList.add('selected');
                             // Filtrar lista
                             const tipoSel = btn.getAttribute('data-tipo');
+                            if (tipoToggleDeskLabel) {
+                                tipoToggleDeskLabel.textContent = tipoSel === 'all' ? '🏠 Tipo de inmueble' : '🏠 ' + btn.textContent.trim();
+                            }
+                            if (tipoToggleDesk && tipoDropdownDesk) {
+                                tipoToggleDesk.classList.remove('open');
+                                tipoDropdownDesk.classList.remove('open');
+                            }
                             if (tipoSel === 'all') {
                                 filteredListDesk = inmuebles.slice();
                             } else {
