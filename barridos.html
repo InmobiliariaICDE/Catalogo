@@ -327,7 +327,7 @@ function isItemHidden(it){
  return false;
 }
 function isMatrizHidden(b){return hideKeys.has('f:barrios')||hideKeys.has('b:'+b)||hideKeys.has('m:'+b)}
-function baseVisible(){const f=$('#fl').value,q=_qAddrMode?'':$('#q').value.toLowerCase();return S.items.filter(i=>!dupOld(i)&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!adminFilterCodes||i.geom.t!=='Point'||adminFilterCodes.has(codeOf(i.name)))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
+function baseVisible(){const f=$('#fl').value,q=_qAddrMode?'':$('#q').value.toLowerCase(),em=document.body.classList.contains('embed');return S.items.filter(i=>!dupOld(i)&&(!em||i.geom.t!=='Point')&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!adminFilterCodes||i.geom.t!=='Point'||adminFilterCodes.has(codeOf(i.name)))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
 function visible(){return baseVisible().filter(i=>!isItemHidden(i))}
 function parsePNum(v){const n=+String(v||'').replace(/[^\d]/g,'');return n>0?n:0}
 function parseItemPrice(s){const m=String(s||'').match(/\$\s*([\d.,]+)\s*(mll|mill|m)?/i);if(!m)return 0;if(m[2])return(+m[1].replace(/\./g,'').replace(',','.')||0)*1e6;const n=+m[1].replace(/[^\d]/g,'')||0;return n>0&&n<1e5?n*1e6:n}
@@ -494,7 +494,7 @@ function getPropSug(lq){
   }
  }
  for(const i of S.items){
-  if(i.deleted||dupOld(i)||!i.geom||i.geom.t!=='Point')continue;
+  if(i.deleted||dupOld(i)||!i.geom||i.geom.t!=='Point'||document.body.classList.contains('embed'))continue;
   if(adminFilterCodes&&!adminFilterCodes.has(codeOf(i.name)))continue;
   const nm=(i.name||'').toLowerCase();
   if(nm.includes(lq))out.push({main:i.name,sec:i.layer==='Importados'||i.layer==='Editados'?(i._barrio||i.folder||''):i.layer,full:i.name,itemId:i.id,exact:codeOf(i.name)===lq?1:0});
@@ -1070,9 +1070,10 @@ function renderCodeSugBox(){
  const ref=box.querySelector('.cod-ref');
  if(ref)ref.onclick=()=>{box.innerHTML='<span>⏳ Actualizando…</span>';loadAllMatrixCodes(true).then(()=>{if($('#codeSugBox'))renderCodeSugBox()})};
 }
-async function fetchCasas(){const j=a=>fetch(SHEET_BASE+'?action='+a+'&t='+Date.now()).then(r=>r.json());
- try{const d=await j('getMapPoints');if(Array.isArray(d))return d}catch(_){}
- const d=await j('getData');if(!Array.isArray(d))throw 0;fetchCasas.fb=1;return d}
+async function fetchCasas(){const j=a=>fetch(SHEET_BASE+'?action='+a+'&t='+Date.now()).then(r=>r.json()),em=document.body.classList.contains('embed');
+ if(!em){try{const d=await j('getMapPoints');if(Array.isArray(d))return d}catch(_){}}
+ const d=await j('getData');if(!Array.isArray(d))throw 0;fetchCasas.fb=1;
+ return em?d.filter(p=>!p['Publicar']||String(p['Publicar']).trim().toUpperCase()==='SI'):d}
 async function saveCoordsToSheet(codigo,lat,lng){
  const cod=String(codigo||'').trim(),la=String(lat),lo=String(lng);
  if(!cod)return;
