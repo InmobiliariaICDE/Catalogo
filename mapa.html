@@ -224,6 +224,8 @@ h3{font-weight:500}
 .sector-card-btn{width:100%;text-align:left;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#eee;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;font-family:Outfit,sans-serif;transition:border-color .2s,background .2s}
 .sector-card-btn:hover{border-color:rgba(190,137,57,.7);background:rgba(190,137,57,.1)}
 .leaflet-interactive:focus,.leaflet-container path:focus{outline:none!important}
+.leaflet-tooltip.prop-pin-tooltip{background:rgba(15,15,15,.95);border:1px solid rgba(212,168,75,.65);border-radius:8px;color:#eee;padding:7px 10px;font-family:Outfit,sans-serif;font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.55);max-width:250px;white-space:normal}
+.leaflet-tooltip-top.prop-pin-tooltip::before{border-top-color:rgba(212,168,75,.65)}
 /* ── MISC ────────────────────────────────────────── */
 .mi-video{width:90%;height:300px}
 .legend-gradient{flex:1;width:12px;background:linear-gradient(to top,red,orange,yellow,green);margin-bottom:6px;border-radius:4px}
@@ -1675,6 +1677,19 @@ function createLayerControls() {
         onAdd: function() {
             var div = L.DomUtil.create('div', 'layer-controls');
             L.DomEvent.disableClickPropagation(div);
+            var rowProps = document.createElement('div');
+            rowProps.style.cssText = 'display:flex;align-items:center;gap:6px;margin-bottom:6px;';
+            var togglePropsEl = document.createElement('input');
+            togglePropsEl.type = 'checkbox'; togglePropsEl.id = 'toggleProps';
+            togglePropsEl.checked = showPropMarkers;
+            var lblProps = document.createElement('label');
+            lblProps.htmlFor = 'toggleProps'; lblProps.textContent = 'Ubicaciones';
+            rowProps.appendChild(togglePropsEl); rowProps.appendChild(lblProps);
+            togglePropsEl.addEventListener('change', function() {
+                showPropMarkers = this.checked;
+                if (typeof renderPropMarkers === 'function') renderPropMarkers();
+            });
+
             toggleHeatEl = document.createElement('input');
             toggleHeatEl.type = 'checkbox'; toggleHeatEl.id = 'toggleHeat';
             var lbl = document.createElement('label');
@@ -1685,7 +1700,7 @@ function createLayerControls() {
             heatmapLegendEl = document.createElement('div');
             heatmapLegendEl.style.display = 'none';
             heatmapLegendEl.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;margin-top:6px;gap:2px"><span style="font-size:9px;color:#ff6060">Alto</span><div style="width:12px;height:80px;background:linear-gradient(to bottom,#d50000,#ff6d00,#ffd600,#aeea00,#00c853);border-radius:4px"></div><span style="font-size:9px;color:#00c853">Bajo</span></div>';
-            div.appendChild(row); div.appendChild(heatmapLegendEl);
+            div.appendChild(rowProps); div.appendChild(row); div.appendChild(heatmapLegendEl);
             toggleHeatEl.addEventListener('change', function() {
                 if (this.checked) {
                     // Extract raw prices from point names
@@ -2903,8 +2918,78 @@ function cargarInfoBarrioJSONP(barrioName) {
         let catalogProps = [];
         let sectorLayerGrp = null;
         let barriosInComunaGrp = null;
+        let propMarkersGrp = null;
+        let showPropMarkers = true;
         let curSectorId = null;
         let curComunaNum = null;
+
+        function getPropLatLng(p) {
+            if (!p) return null;
+            const lat = parseFloat(String(p['Latitud'] || p['Lat'] || '').replace(',', '.').trim());
+            const lng = parseFloat(String(p['Longitud'] || p['Lng'] || '').replace(',', '.').trim());
+            if (isNaN(lat) || isNaN(lng) || lat === 0 || lng === 0) return null;
+            if (lat < -15 || lat > 20 || lng < -90 || lng > -60) return null;
+            return [lat, lng];
+        }
+
+        function renderPropMarkers(propsList) {
+            if (!map) return;
+            if (!propMarkersGrp) propMarkersGrp = L.layerGroup().addTo(map);
+            propMarkersGrp.clearLayers();
+            if (!showPropMarkers) return;
+
+            let lista = propsList;
+            if (!Array.isArray(lista)) {
+                if (curComunaNum) lista = getPropsForComuna(curComunaNum);
+                else if (curSectorId) lista = getPropsForSector(curSectorId);
+                else lista = catalogProps;
+            }
+
+            (lista || []).forEach(p => {
+                const ll = getPropLatLng(p);
+                if (!ll) return;
+                const item = mapCatalogItem(p);
+                const precioTxt = item.Precio ? formatPrice(item.Precio) : '';
+                const codigoTxt = item.Codigo ? 'Cód. ' + item.Codigo : '';
+                const tipoTxt = item.TipoInmueble || '';
+                const barrioTxt = item.Barrio || '';
+                const metaParts = [codigoTxt, tipoTxt, barrioTxt].filter(Boolean).join(' · ');
+
+                const marker = L.circleMarker(ll, {
+                    radius: 6.5,
+                    color: '#111111',
+                    weight: 2,
+                    fillColor: '#d4a84b',
+                    fillOpacity: 0.95
+                });
+
+                const tooltipHtml =
+                    `<div style="font-weight:700;color:#fff;margin-bottom:2px;line-height:1.25;">${formatNombreTitle(item.Nombre || 'Propiedad')}</div>` +
+                    (metaParts ? `<div style="font-size:11px;color:#bbb;margin-bottom:2px;">${metaParts}</div>` : '') +
+                    (precioTxt ? `<div style="font-weight:700;color:#4ade80;font-size:12.5px;">${precioTxt}</div>` : '');
+
+                marker.bindTooltip(tooltipHtml, {
+                    direction: 'top',
+                    offset: [0, -6],
+                    className: 'prop-pin-tooltip'
+                });
+
+                marker.on('mouseover', function() {
+                    this.setStyle({ radius: 9, fillColor: '#ffffff', color: '#d4a84b', weight: 2.5 });
+                    this.bringToFront();
+                });
+                marker.on('mouseout', function() {
+                    this.setStyle({ radius: 6.5, fillColor: '#d4a84b', color: '#111111', weight: 2 });
+                });
+                marker.on('click', function(e) {
+                    L.DomEvent.stopPropagation(e);
+                    abrirModalDirecto(item);
+                });
+
+                marker.addTo(propMarkersGrp);
+                marker.bringToFront();
+            });
+        }
 
         function pipGeoRing(pt, ring) {
             let ins = false;
@@ -2998,6 +3083,7 @@ function cargarInfoBarrioJSONP(barrioName) {
         async function initSectoresComunas() {
             if (!sectorLayerGrp) sectorLayerGrp = L.layerGroup().addTo(map);
             if (!barriosInComunaGrp) barriosInComunaGrp = L.layerGroup().addTo(map);
+            if (!propMarkersGrp) propMarkersGrp = L.layerGroup().addTo(map);
             try {
                 // Cargar primero datos_catalogo.json (instantáneo) y comunas en paralelo
                 const [gjRes, localData] = await Promise.all([
@@ -3096,6 +3182,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                     }).addTo(sectorLayerGrp);
                 });
                 if (allBounds.isValid()) map.fitBounds(allBounds, { padding: [14, 14] });
+                renderPropMarkers(catalogProps);
                 return;
             }
 
@@ -3189,6 +3276,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                     });
                 }
             }
+            renderPropMarkers();
         }
 
         function selectSector(secId) {
