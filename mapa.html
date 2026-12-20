@@ -2180,9 +2180,6 @@ function cargarInfoBarrioJSONP(barrioName) {
             }
 
             function renderDesktopPage(shouldScroll = false) {
-                console.log('🔍 DEBUG renderDesktopPage llamado. currentPageDesk=', currentPageDesk,
-                                   'filteredListDesk.length=', filteredListDesk.length,
-                                   'shouldScroll=', shouldScroll);
                 const grid = panelElem.querySelector('#grid-inmuebles-desk');
                 const paginationContainer = panelElem.querySelector('#pagination-desk');
                 if (!grid || !paginationContainer) return;
@@ -2252,7 +2249,6 @@ function cargarInfoBarrioJSONP(barrioName) {
                 });
                 paginationContainer.appendChild(nextBtn);
             }
-            console.log('handleInfoBarrio invocado, response:', response);
             try {
                 const panelElem = document.getElementById('panel-contenido');
                 const panelLateral = document.getElementById('panel-lateral');
@@ -2855,8 +2851,9 @@ function cargarInfoBarrioJSONP(barrioName) {
             fotos.forEach((url, i) => {
                 const isLogo = url.includes('logo_premium');
                 const imgStyle = isLogo ? 'width:100%; height:100%; object-fit:contain; background:#000000; padding:8px; box-sizing:border-box;' : '';
+                const srcAttr = i === 0 ? `src="${url}"` : `data-src="${url}"`;
                 html += `<div class="carrusel-slide ${i === 0 ? 'activa' : ''}">
-                            <img src="${url}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='imagenes/logo_premium.png?v=2';this.style.objectFit='contain';this.style.background='#000';this.style.padding='8px';this.style.boxSizing='border-box';" alt="${item.Nombre || 'Inmueble'}" style="${imgStyle}" loading="${i === 0 ? 'eager' : 'lazy'}" draggable="false" />
+                            <img ${srcAttr} referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='imagenes/logo_premium.png?v=2';this.style.objectFit='contain';this.style.background='#000';this.style.padding='8px';this.style.boxSizing='border-box';" alt="${item.Nombre || 'Inmueble'}" style="${imgStyle}" loading="${i === 0 ? 'eager' : 'lazy'}" draggable="false" />
                          </div>`;
             });
 
@@ -2894,7 +2891,17 @@ function cargarInfoBarrioJSONP(barrioName) {
             if (!cardWrap) return;
 
             const slides = cardWrap.querySelectorAll('.carrusel-slide');
-            slides.forEach((s, i) => s.classList.toggle('activa', i === data.idx));
+            slides.forEach((s, i) => {
+                const active = i === data.idx;
+                s.classList.toggle('activa', active);
+                if (active) {
+                    const img = s.querySelector('img[data-src]');
+                    if (img) {
+                        img.src = img.getAttribute('data-src');
+                        img.removeAttribute('data-src');
+                    }
+                }
+            });
 
             const counter = cardWrap.querySelector('.carrusel-counter');
             if (counter) counter.textContent = (data.idx + 1) + ' / ' + n;
