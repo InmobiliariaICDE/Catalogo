@@ -6197,11 +6197,13 @@ function fnBuscar(pfx, val){
 /* Limpiar todo */
 function fnLimpiar(pfx){
   const st = getFSt(pfx);
+  const wasMapActive = !!st.mapActive;
   Object.keys(st).forEach(k => {
     if(Array.isArray(st[k])) st[k] = [];
     else st[k] = null;
   });
   st.buscar = '';
+  st.mapActive = wasMapActive;
   
   FCAMPOS.forEach(c=>{
     fnRenderHead(pfx,c.key);
@@ -8121,24 +8123,28 @@ function renderNuevo(){
   </div>`;
 
 
-  // Construir barra de filtros al siguiente tick
-  if(allProps.length) setTimeout(()=> buildFiltrosBar('nlFiltrosWrap','nl',nuevoLead.filtros), 0);
+  // Construir barra de filtros al siguiente tick y restaurar mapa si estaba activo
+  if(allProps.length) {
+    setTimeout(()=> {
+      buildFiltrosBar('nlFiltrosWrap','nl',nuevoLead.filtros);
+      if(getFSt('nl').mapActive) {
+        const mapCont = document.getElementById('mapaContenedor_nl');
+        const mapToggle = document.getElementById('btnToggleMapa_nl');
+        if(mapCont && mapToggle) {
+          mapToggle.checked = true;
+          mapCont.classList.add('open');
+          const ifr = document.getElementById('iframeBarridos_nl');
+          if(ifr && !ifr.getAttribute('src')) {
+            ifr.setAttribute('src', ifr.getAttribute('data-src') || 'barridos.html?embed=1&v=26');
+          } else if(ifr) {
+            actualizarPinesMapa('nl', true);
+          }
+        }
+      }
+    }, 0);
+  }
   renderPropsGrid();
   setTimeout(()=> checkDuplicateLead(), 0);
-
-  // ── RESTORE MAP: después de reconstruir el DOM, re-adjuntar el mapa si estaba activo ──
-  if(getFSt('nl').mapActive) {
-    setTimeout(() => {
-      const mapCont = document.getElementById('mapaContenedor_nl');
-      const mapToggle = document.getElementById('btnToggleMapa_nl');
-      if(mapCont && mapToggle) {
-        mapToggle.checked = true;
-        mapCont.classList.add('open');
-        leafletMap = null; // El DOM fue destruido; forzar re-init
-        setTimeout(() => initMapa('nl'), 150);
-      }
-    }, 80);
-  }
 }
 
 function getFrecInfo(){
