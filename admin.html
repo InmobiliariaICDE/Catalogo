@@ -6112,7 +6112,7 @@ function renderEditFiltrosGrid(lista){
               ${d['Pisos'] ? `<span>Pisos ${d['Pisos']}</span>` : ''}
               ${(() => { const al = obtenerAreaLoteAdmin(d); return al ? `<span><span style="opacity:0.7;">📐</span> ${/m²|m2/i.test(al) ? al : al + ' m²'}</span>` : ''; })()}
             </div>
-            ${String(d['Rentabilidad']||'').trim() ? `<div style="font-size:11px; font-weight:700; color:var(--gold); margin-top:2px;">${d['Rentabilidad']}</div>` : ''}
+              ${(() => { const rt = obtenerRentabilidadTextoAdmin(d); return rt ? `<div style="font-size:11px; font-weight:700; color:var(--gold); margin-top:2px;">${rt}</div>` : ''; })()}
           </div>
         </div>
       </div>`;
@@ -7671,7 +7671,8 @@ function normalizarPropiedades(data) {
       else if (nk === 'estado del contrato' || nk === 'estado contrato' || nk.includes('estado del contrato')) k = 'Estado del contrato';
       else if (nk === 'publicar') k = 'Publicar';
       else if (nk === 'destacada' || nk === 'destacado') k = 'Destacada';
-      else if (nk === 'rentabilidad' || nk === 'retorno' || nk.includes('retorno') || nk.includes('rentabilidad')) k = 'Retorno de la inversión';
+      else if (nk === 'rentabilidad') k = 'Rentabilidad';
+      else if (nk === 'retorno' || nk.includes('retorno') || nk.includes('rentabilidad')) k = 'Retorno de la inversión';
       else if (nk === 'administracion' || nk === 'admin' || nk === 'administracin') k = 'Administración';
       else if (nk === 'latitud' || nk === 'lat') k = 'Latitud';
       else if (nk === 'longitud' || nk === 'lng' || nk === 'lon') k = 'Longitud';
@@ -7713,7 +7714,8 @@ function normalizarPropiedades(data) {
         else if (nk.includes('area') || nk.includes('rea')) k = 'Área Construida';
         else if (nk.includes('imagen') || nk.includes('foto')) k = 'Imagenes';
         else if (nk.includes('precio') && !nk.includes('rango') && !nk.includes('administracion')) k = 'Precio';
-        else if (nk.includes('retorno') || nk.includes('rentabilidad') || nk.includes('inversi')) k = 'Retorno de la inversión';
+        else if (nk.includes('rentabilidad')) k = 'Rentabilidad';
+        else if (nk.includes('retorno') || nk.includes('inversi')) k = 'Retorno de la inversión';
         else if (nk.includes('administr')) k = 'Administración';
         else if (nk.includes('inmobiliaria') || nk.includes('inmob')) k = 'Inmobiliaria';
         else if (nk.includes('comuna')) k = 'Comuna';
@@ -8357,6 +8359,17 @@ function obtenerAreaLoteAdmin(d) {
   return '';
 }
 
+function obtenerRentabilidadTextoAdmin(d) {
+  if (!d) return '';
+  const candidatos = [d['Rentabilidad'], d['Retorno de la inversión'], d['Retorno de la Inversión']];
+  for (const val of candidatos) {
+    const str = String(val || '').trim();
+    if (!str || str.toLowerCase() === 'no aplica' || str === '0') continue;
+    return str.toLowerCase().startsWith('rentabilidad') ? str : ('Rentabilidad ' + str);
+  }
+  return '';
+}
+
 function renderEstadoContratoBadgeHTML(d) {
   if (!d) return '';
   const isExclusiva = ["Directo", "Verbal"].includes(String(d["Contrato"] || "").trim());
@@ -8448,8 +8461,9 @@ function renderPropsGrid(listaForzada){
     if(areaLoteVal) html += `<span><span style="opacity:0.7; margin-right:3px;">📐</span> ${/m²|m2/i.test(areaLoteVal) ? areaLoteVal : areaLoteVal + ' m²'}</span>`;
     html += '</div>';
 
-    if(String(d['Rentabilidad']||'').trim()) {
-      html += `<div style="font-size:12px; font-weight:700; color:var(--gold); margin-top:4px;">${d['Rentabilidad']}</div>`;
+    const rentTxt = obtenerRentabilidadTextoAdmin(d);
+    if(rentTxt) {
+      html += `<div style="font-size:12px; font-weight:700; color:var(--gold); margin-top:4px;">${rentTxt}</div>`;
     }
     
     html += '</div>'; // Fin features
