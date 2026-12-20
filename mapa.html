@@ -239,8 +239,12 @@ h3{font-weight:500}
   #map{width:100%;height:48vh !important;min-height:280px !important;flex:none;background:#e8e0d8}
   #panel-lateral{width:100%;max-width:100%;min-width:0;height:auto;overflow-y:visible;border-left:none;border-top:1px solid rgba(190,137,57,.2)}
   #panel-contenido{padding:8px 6px}
-  .grid-inmuebles{grid-template-columns:repeat(2,1fr);gap:8px}
+  .grid-inmuebles{grid-template-columns:repeat(2,1fr);gap:6px}
   .card-info{padding:8px}
+  .card-inmueble-minimal{border-radius:8px}
+  .card-inmueble-minimal .carrusel-principal{height:115px !important}
+  .card-inmueble-minimal .carrusel-min{height:34px !important}
+  .card-inmueble-minimal .card-info{padding:4px 6px 6px 6px !important}
   .card-nombre{font-size:15px;line-height:1.25}
   .mi-video{width:100% !important;height:160px !important}
   .modal-contenido{flex-direction:column}
@@ -371,6 +375,8 @@ h3{font-weight:500}
 .card-carrusel-wrapper .carrusel-principal{height:175px;border-radius:6px 6px 0 0;background:#0d0d0d}
 .card-carrusel-wrapper .carrusel-miniaturas{padding:3px;background:#181818;gap:3px;grid-template-columns:repeat(4,1fr)}
 .card-carrusel-wrapper .carrusel-min{height:46px;border-radius:4px;border:1px solid transparent;opacity:.5;transition:all .2s ease}
+.card-inmueble-minimal .card-carrusel-wrapper .carrusel-min{height:40px}
+.card-inmueble-minimal .card-title-catalogo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2 !important;margin:2px 0 2px 0 !important}
 .card-carrusel-wrapper .carrusel-min.activa{border-color:#d4a84b;opacity:1;box-shadow:0 0 6px rgba(212,168,75,.4)}
 .card-carrusel-wrapper .carrusel-min:hover{opacity:.9}
 /* ══ LIGHTBOX ═══════════════════════════════════ */
@@ -1964,7 +1970,7 @@ function cargarInfoBarrioJSONP(barrioName) {
             }
 
             const safeTitle = raw.replace(/"/g, '&quot;');
-            return `<span title="${safeTitle}" style="background:${bg}; color:${color}; border:1px solid ${border}; padding:2px 5px; border-radius:4px; font-size:8.5px; font-weight:700; text-transform:uppercase; white-space:nowrap; max-width:105px; min-width:0; flex-shrink:1; overflow:hidden; text-overflow:ellipsis; display:inline-block; vertical-align:middle;">${raw}</span>`;
+            return `<span title="${safeTitle}" style="background:${bg}; color:${color}; border:1px solid ${border}; padding:2px 5px; border-radius:4px; font-size:8.5px; font-weight:700; text-transform:uppercase; white-space:nowrap; max-width:110px; flex-shrink:0; overflow:hidden; text-overflow:ellipsis; display:inline-block; vertical-align:middle;">${raw}</span>`;
         }
 
         function generarCuerpoCardCatalogoHTML(item, fontSizeCod, fontSizeTit) {
@@ -1972,19 +1978,20 @@ function cargarInfoBarrioJSONP(barrioName) {
             const inmob = String(item.Inmobiliaria || item['Inmobiliaria'] || '').trim();
             const safeInmob = inmob.replace(/"/g, '&quot;');
             const estadoBadge = renderEstadoContratoBadgeHTMLMapa(item);
+            const inmobMaxW = estadoBadge ? 'max-width:64px;' : '';
             const areaLote = obtenerAreaLote(item);
             const rentTexto = obtenerRentabilidadTexto(item);
-            return `<div class="card-info" style="padding:8px 10px 10px 10px; display:flex; flex-direction:column; flex:1; text-align:left;">
-                      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:4px; flex-wrap:nowrap;">
-                        <div style="font-weight:700; color:#8c8c8c; font-size:${fontSizeCod}px; white-space:nowrap; flex-shrink:0;">Código: ${codigo}</div>
+            return `<div class="card-info" style="padding:6px 10px 10px 10px; display:flex; flex-direction:column; flex:1; text-align:left;">
+                      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:4px; flex-wrap:nowrap;">
+                        <div class="card-code-catalogo" style="font-weight:bold; color:#8c8c8c; font-size:${fontSizeCod}px; white-space:nowrap; flex-shrink:0;">Código: ${codigo}</div>
                         <div style="display:flex; align-items:center; gap:3px; flex-wrap:nowrap; justify-content:flex-end; min-width:0; flex:1; overflow:hidden;">
-                          ${inmob ? `<div class="prop-card-inmobiliaria" style="min-width:0; flex-shrink:1; padding:2px 5px; font-size:8.5px;" title="${safeInmob}">${inmob}</div>` : ''}
+                          ${inmob ? `<div class="prop-card-inmobiliaria" style="min-width:0; flex-shrink:1; ${inmobMaxW} padding:2px 5px; font-size:8.5px;" title="${safeInmob}">${inmob}</div>` : ''}
                           ${estadoBadge}
                         </div>
                       </div>
-                      ${item.Nombre ? `<div style="font-size:${fontSizeTit}px; font-weight:600; color:#fff; margin:2px 0 4px 0; line-height:1.3;">${formatNombreTitle(item.Nombre)}</div>` : ''}
-                      ${item.Precio != null ? `<div style="font-size:0.9rem; font-weight:700; color:#22c55e; margin-bottom:4px;">${formatPrice(item.Precio)}</div>` : ''}
-                      <div style="display:flex; flex-direction:column; gap:4px; margin-top:6px;">
+                      ${item.Nombre ? `<div class="card-title-catalogo" style="font-size:${fontSizeTit}px; font-weight:600; color:#fff; margin:2px 0 4px 0; line-height:1.3;">${formatNombreTitle(item.Nombre)}</div>` : ''}
+                      ${item.Precio != null ? `<div class="card-price-catalogo" style="font-size:0.9rem; font-weight:700; color:#22c55e; margin-bottom:4px;">${formatPrice(item.Precio)}</div>` : ''}
+                      <div class="card-features-catalogo" style="display:flex; flex-direction:column; gap:4px; margin-top:6px;">
                         <div style="display:flex; flex-wrap:wrap; gap:10px; font-size:12px; color:#ccc; align-items:center;">
                           <span><span style="opacity:0.7; margin-right:3px;">🛏</span> Hab. ${item.Habitaciones ?? 0}</span>
                           <span><span style="opacity:0.7; margin-right:3px;">🛁</span> Baños ${item.Baños ?? 0}</span>
