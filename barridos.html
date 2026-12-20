@@ -102,6 +102,13 @@ details{margin-bottom:10px}summary{cursor:pointer;font-weight:600;color:var(--pd
 body.embed .cheap-pin .pin::before{display:none!important;animation:none!important}
 body.embed .cheap-pin .pin img.bg{border-color:#0f0f11!important}
 body.embed .pin.cheapest img{animation:none!important}
+@keyframes hoverGoldPulse{0%,100%{transform:scale(.95);opacity:1;box-shadow:0 0 0 0 rgba(251,191,36,.98),0 0 18px 6px rgba(245,158,11,.92)}50%{transform:scale(1.55);opacity:.38;box-shadow:0 0 0 14px rgba(251,191,36,0),0 0 28px 10px rgba(250,204,21,.98)}}
+@keyframes hoverGoldIconPulse{0%,100%{transform:scale(1.22);filter:drop-shadow(0 0 6px #fde047) drop-shadow(0 0 12px #f59e0b)}50%{transform:scale(1.48);filter:drop-shadow(0 0 14px #fef08a) drop-shadow(0 0 24px #d97706)}}
+.hover-gold-pin{z-index:99999!important}
+.hover-gold-pin .pin{position:relative}
+.hover-gold-pin .pin::after{content:"";position:absolute;left:-6px;top:-6px;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle,rgba(253,224,71,.96) 0%,rgba(245,158,11,.55) 55%,transparent 100%);animation:hoverGoldPulse .75s infinite ease-in-out;z-index:-1;pointer-events:none}
+.hover-gold-pin .pin img{animation:hoverGoldIconPulse .75s infinite ease-in-out!important;position:relative;z-index:2}
+.hover-gold-pin .pin img.bg{border-color:#fbbf24!important;box-shadow:0 0 10px #fbbf24!important}
 .mm-pop .leaflet-popup-content-wrapper{padding:0;border-radius:3px;box-shadow:0 2px 7px rgba(0,0,0,.3);overflow:hidden}
 .mm-pop .leaflet-popup-content{margin:0;width:336px!important;max-width:calc(100vw - 44px)!important;font-family:Roboto,Arial,sans-serif;color:#202124}
 .mm-pop .leaflet-popup-close-button{top:10px;right:10px;font-size:20px;color:#70757a;width:24px;height:24px;line-height:24px}
@@ -368,6 +375,8 @@ function renderCasasMap(reopenId,minMap){
   if(q&&!m.search.includes(q))continue;
   const pr=parsePNum(m.p['Precio']),isSel=selM===m.id,isCheap=pr>0&&pr===min[m.barrio];
   const mk=L.marker(m.c,{icon:pinIcon(m.title,1,isCheap),zIndexOffset:isSel?2000:isCheap?1500:500}).bindTooltip(isCheap?'💡 Más económica de '+m.barrio+' · '+m.tip:m.tip).bindPopup(()=>casaPop(m.p,m.c,m.id),{className:'mm-pop',maxWidth:350,minWidth:320});
+  mk._propCodes=[String(m.p['Código']||'').trim(),ck(m.p)].filter(Boolean);
+  mk._baseZIndex=isSel?2000:isCheap?1500:500;
   mk.on('click',()=>{if(mode){map.fire('click',{latlng:mk.getLatLng()});return}selM=m.id;if(sel)closeEd();else renderTree()});
   mk.addTo(casas);m.mk=mk;
   if(isSel&&mk._icon)mk._icon.classList.add('selpin');
@@ -405,10 +414,41 @@ window.addEventListener('message',ev=>{
   sel=null;selM=null;
   if(!$('#panel').hidden){$('#panel').hidden=true;document.body.classList.remove('ed-open');ESid=null;}
   adminFilterCodes=null;
+  applyHoverGoldPin(null);
   render();
   map.setView([2.935,-75.281],13);
+ }else if(ev.data.type==='highlightProp'){
+  applyHoverGoldPin(ev.data.codigo||null);
  }
 });
+let _hoverGoldCode=null;
+function applyHoverGoldPin(codigo){
+ _hoverGoldCode=codigo?String(codigo).trim():null;
+ const layers=[];
+ if(typeof casas!=='undefined')casas.eachLayer(l=>{if(l._icon)layers.push(l)});
+ grp.eachLayer(l=>{if(l._icon)layers.push(l)});
+ layers.forEach(l=>{
+  l._icon.classList.remove('hover-gold-pin');
+  if(l._baseZIndex!==undefined)l.setZIndexOffset(l._baseZIndex);
+ });
+ if(!_hoverGoldCode)return;
+ const normRaw=_hoverGoldCode.toUpperCase();
+ const isBId=/^B-/i.test(_hoverGoldCode);
+ const normDig=isBId?'':_hoverGoldCode.replace(/\D/g,'');
+ const matched=layers.filter(l=>(l._propCodes||[]).some(c=>{
+  const cu=String(c).trim().toUpperCase();
+  return cu===normRaw||(normDig&&!/^B-/i.test(cu)&&cu.replace(/\D/g,'')===normDig);
+ }));
+ matched.forEach(l=>{
+  if(l._baseZIndex===undefined)l._baseZIndex=(l.options&&l.options.zIndexOffset)||0;
+  l.setZIndexOffset(9999);
+  if(l._icon)l._icon.classList.add('hover-gold-pin');
+ });
+ if(matched.length){
+  const llPos=matched[0].getLatLng();
+  if(!map.getBounds().pad(-0.08).contains(llPos))map.panTo(llPos,{animate:true,duration:.35});
+ }
+}
 function renderTree(){
  const f=$('#fl').value,q=$('#q').value.toLowerCase(),v=baseVisible();
  if(f==='__trash'){
@@ -464,7 +504,7 @@ function renderTree(){
 }
 function render(reopenId){assignBarrios();fillFilter();grp.clearLayers();LY={};const v=visible(),minMap=computeCheapestByBarrio(v);
  for(const it of v){const g=it.geom;let l;
-  if(g.t==='Point'){const b=getBarrioOfItem(it),pr=parseItemPrice(it.name),ch=b&&pr>0&&pr===minMap[b];l=L.marker(ll(g.c),{icon:pinIcon(it.name||'(sin nombre)',0,ch),zIndexOffset:ch?1100:0})}
+  if(g.t==='Point'){const b=getBarrioOfItem(it),pr=parseItemPrice(it.name),ch=b&&pr>0&&pr===minMap[b];l=L.marker(ll(g.c),{icon:pinIcon(it.name||'(sin nombre)',0,ch),zIndexOffset:ch?1100:0});l._propCodes=[codeOf(it.name),'B-'+it.id.slice(0,6)].filter(Boolean);l._baseZIndex=ch?1100:0;}
   else if(g.t==='LineString')l=L.polyline(g.c.map(ll),{color:scol(it),weight:3});
   else{const isCom=folderCat(it)==='comunas';l=L.polygon(g.c.map(r=>r.map(ll)),isCom?{color:scol(it),weight:2.2,opacity:.85,dashArray:'6 4',fillOpacity:.12}:{color:scol(it),weight:2,fillOpacity:.2})}
   l.on('click',x=>{if(mode){map.fire('click',x);return}L.DomEvent.stopPropagation(x);select(it.id)});
@@ -472,7 +512,7 @@ function render(reopenId){assignBarrios();fillFilter();grp.clearLayers();LY={};c
   else if(folderCat(it)==='comunas'&&it.name)l.bindTooltip(it.name,{permanent:true,direction:'center',className:'comuna-lbl'});
   grp.addLayer(l);if(g.t==='Polygon'&&folderCat(it)==='comunas'&&l.bringToBack)l.bringToBack();LY[it.id]=l}
  if(sel&&LY[sel]){const l=LY[sel],itSel=get(sel);if(itSel&&itSel.geom.t==='Point'){l.setZIndexOffset(2000);if(l._icon)l._icon.classList.add('selpin')}else if(itSel){l.setStyle(document.body.classList.contains('maponly')?{weight:4.5,color:'#d4a84b',fillOpacity:.32}:{weight:6});if(folderCat(itSel)!=='comunas')l.bringToFront()}}
- renderCasasMap(reopenId,minMap);renderTree();placeLabels();updateCallsBadge()}
+ renderCasasMap(reopenId,minMap);if(_hoverGoldCode)applyHoverGoldPin(_hoverGoldCode);renderTree();placeLabels();updateCallsBadge()}
 function fit(){const a=Object.values(LY);if(!a.length)return;const b=L.featureGroup(a).getBounds();if(b.isValid())map.fitBounds(b,{padding:[30,30]})}
 function emitBarrioSelection(it){
  if(!it||!(window.parent&&window.parent!==window))return;

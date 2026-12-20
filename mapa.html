@@ -1491,7 +1491,7 @@ h3{font-weight:500}
 
 <div id="container-principal">
   <div id="map"><iframe id="barridosSectorFrame" onload="if(window._lastBarridosFilter) syncBarridosFilter(window._lastBarridosFilter.lista, window._lastBarridosFilter.total);" title="Mapa de Barridos" style="width:100%;height:100%;border:0;display:block;"></iframe></div>
-  <script>document.getElementById('barridosSectorFrame').src='barridos.html?maponly=1&v=27&_t='+Date.now();</script>
+  <script>document.getElementById('barridosSectorFrame').src='barridos.html?maponly=1&v=28&_t='+Date.now();</script>
   <div id="panel-lateral">
     <button id="panel-close-btn" style="display:none;">&times;</button>
     <div id="panel-contenido"></div>
@@ -2085,6 +2085,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                 const pageItems = filteredList.slice(start, end);
 
                 // Render tarjetas
+                enviarHighlightMapa(null);
                 grid.innerHTML = '';
                 pageItems.forEach((item, idx) => {
                     grid.innerHTML += generarCardInmuebleMinimal(item, idx);
@@ -3740,10 +3741,20 @@ function cargarInfoBarrioJSONP(barrioName) {
                 });
         }
 
+        function enviarHighlightMapa(codigo) {
+            const ifr = document.getElementById('barridosSectorFrame');
+            if (ifr && ifr.contentWindow) {
+                try { ifr.contentWindow.postMessage({ type: 'highlightProp', codigo: codigo || null }, '*'); } catch (_) {}
+            }
+        }
+
         function attachCardClickListenersMinimal(inmuebles) {
             document.querySelectorAll('.card-inmueble-minimal').forEach(card => {
                 const codigo = card.dataset.codigo;
                 const publicar = (card.dataset.publicar || '').trim().toUpperCase();
+
+                card.onmouseenter = () => enviarHighlightMapa(codigo);
+                card.onmouseleave = () => enviarHighlightMapa(null);
 
                 card.onclick = (e) => {
                     if (e && (e.target.closest('.carrusel-btn') || e.target.closest('.carrusel-expand') || e.target.closest('.carrusel-miniaturas'))) {

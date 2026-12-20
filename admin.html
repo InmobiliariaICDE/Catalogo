@@ -5746,7 +5746,7 @@ function buildFiltrosBar(containerId, pfx, initVals){
         </div>
       </div>
       <div id="mapaContenedor_${pfx}" style="position: relative;">
-        <iframe id="iframeBarridos_${pfx}" data-src="barridos.html?embed=1&v=27" onload="actualizarPinesMapa('${pfx}', true, true)" title="Mapa de Barridos ICDE" style="width:100%; height:100%; border:0; border-radius:12px; display:block; background:#f1f5f4;"></iframe>
+        <iframe id="iframeBarridos_${pfx}" data-src="barridos.html?embed=1&v=28" onload="actualizarPinesMapa('${pfx}', true, true)" title="Mapa de Barridos ICDE" style="width:100%; height:100%; border:0; border-radius:12px; display:block; background:#f1f5f4;"></iframe>
       </div>
     </div>`;
 
@@ -6086,7 +6086,7 @@ function renderEditFiltrosGrid(lista){
     const img = (d['Imagenes']||'').split('|')[0].trim() || d['Image'] || 'https://i.imgur.com/Pc9M3I8.png';
     const isDestacada = ["Directo", "Verbal"].includes(d["Contrato"]);
     html += `
-      <div class="prop-card ${sel?'selected':''} ${isDestacada?'recomendado':''}" style="min-height:auto;" onclick="if(window._adminCarSwiped) return; abrirModalProp('${eq(cod)}')">
+      <div class="prop-card ${sel?'selected':''} ${isDestacada?'recomendado':''}" style="min-height:auto;" onclick="if(window._adminCarSwiped) return; abrirModalProp('${eq(cod)}')" onmouseenter="focusProperty('${eq(cod)}')" onmouseleave="unfocusProperty()">
         ${isDestacada ? '<div class="ribbon"><span>Exclusiva</span></div>' : ''}
         <div class="prop-card-selector" onclick="event.stopPropagation(); toggleProp('${eq(cod)}', this.parentElement)">${sel?'✓':'+'}</div>
         ${buildAdminPropImgHTML(d, 'adm_ef_' + eq(cod).replace(/[^a-zA-Z0-9_-]/g, '_'))}
@@ -8399,7 +8399,7 @@ function renderPropsGrid(listaForzada){
     const inmob = d['Inmobiliaria'] || '';
     
     const imgCardId = 'adm_pg_' + i + '_' + cod.replace(/[^a-zA-Z0-9_-]/g, '_');
-    html += '<div class="prop-card' + (sel?' selected':'') + (isDestacada?' recomendado':'') + '" onclick="if(window._adminCarSwiped) return; abrirModalProp(\'' + eq(cod) + '\')" onmouseenter="focusProperty(\'' + eq(cod) + '\')">';
+    html += '<div class="prop-card' + (sel?' selected':'') + (isDestacada?' recomendado':'') + '" onclick="if(window._adminCarSwiped) return; abrirModalProp(\'' + eq(cod) + '\')" onmouseenter="focusProperty(\'' + eq(cod) + '\')" onmouseleave="unfocusProperty()">';
     if(isDestacada) html += '<div class="ribbon"><span>Exclusiva</span></div>';
     html += '<div class="prop-card-selector" onclick="event.stopPropagation(); toggleProp(\'' + eq(cod) + '\', this.parentElement)">' + (sel?'✓':'+') + '</div>';
     html += buildAdminPropImgHTML(d, imgCardId);
@@ -20259,6 +20259,11 @@ function actualizarPinesMapa(pfx, forceFit = false, includeProps = false) {
 }
 
 function focusProperty(code) {
+  document.querySelectorAll('iframe[id^="iframeBarridos_"]').forEach(ifr => {
+    if (ifr.contentWindow && ifr.getAttribute('src')) {
+      try { ifr.contentWindow.postMessage({ type: 'highlightProp', codigo: code || null }, '*'); } catch(e) {}
+    }
+  });
   if (!leafletMap || !mapMarkersObj[code]) return;
   
   // Solo hacer zoom si el contenedor del mapa está visible
@@ -20277,6 +20282,15 @@ function focusProperty(code) {
   document.querySelectorAll('.z-marker').forEach(m => m.classList.remove('active'));
   const el = document.getElementById(`m-${code}`);
   if (el) el.classList.add('active');
+}
+
+function unfocusProperty() {
+  document.querySelectorAll('iframe[id^="iframeBarridos_"]').forEach(ifr => {
+    if (ifr.contentWindow && ifr.getAttribute('src')) {
+      try { ifr.contentWindow.postMessage({ type: 'highlightProp', codigo: null }, '*'); } catch(e) {}
+    }
+  });
+  document.querySelectorAll('.z-marker').forEach(m => m.classList.remove('active'));
 }
 
 // --- Lógica de Edición de Propiedades ---
