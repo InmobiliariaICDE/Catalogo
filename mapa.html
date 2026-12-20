@@ -2738,7 +2738,8 @@ function cargarInfoBarrioJSONP(barrioName) {
                 fotos.push(item.Image);
             }
 
-            if (publicar !== 'SI' || !fotos.length) {
+            const isAdminEmbed = document.body.classList.contains('embed');
+            if ((!isAdminEmbed && publicar !== 'SI') || !fotos.length) {
                 return [HIGH_RES_LOGO];
             }
 
@@ -3008,27 +3009,28 @@ function cargarInfoBarrioJSONP(barrioName) {
                     fetch('https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/comunas_neiva_1/FeatureServer/0/query?where=1%3D1&outFields=comuna&f=geojson').then(r => r.json()),
                     fetch('datos_catalogo.json?_t=' + Date.now()).then(r => r.json()).catch(() => [])
                 ]);
+                const isAdminEmbed = document.body.classList.contains('embed');
                 comunasFeatures = (gjRes && gjRes.features) ? gjRes.features : [];
-                catalogProps = (Array.isArray(localData) ? localData : []).filter(p => String(p['Publicar'] || '').trim().toUpperCase() === 'SI');
+                catalogProps = (Array.isArray(localData) ? localData : []).filter(p => isAdminEmbed || String(p['Publicar'] || '').trim().toUpperCase() === 'SI');
                 renderSectoresMap();
                 if (window._selectedBarrioInfo) {
-                    if (window._selectedBarrioInfo.type === 'barrio') selectBarrioFromMap(window._selectedBarrioInfo.barrioName, window._selectedBarrioInfo.ring);
+                    if (window._selectedBarrioInfo.type === 'barrio') selectBarrioFromMap(window._selectedBarrioInfo.barrioName, window._selectedBarrioInfo.ring, window._selectedBarrioInfo.extraPoints);
                     else if (window._selectedBarrioInfo.type === 'comuna') selectComunaFromMap(window._selectedBarrioInfo.comunaNum, window._selectedBarrioInfo.name, window._selectedBarrioInfo.ring);
                 } else if (!curSectorId && !curComunaNum) renderSectoresPanelHome();
 
                 // Actualizar en segundo plano desde Apps Script sin bloquear la carga inicial
                 try {
                     const ctrl = new AbortController();
-                    const tid = setTimeout(() => ctrl.abort(), 7000);
+                    const tid = setTimeout(() => ctrl.abort(), 25000);
                     const r = await fetch(CATALOG_DATA_URL + '&t=' + Date.now(), { signal: ctrl.signal });
                     clearTimeout(tid);
                     if (r.ok) {
                         const liveData = await r.json();
                         if (Array.isArray(liveData) && liveData.length) {
-                            catalogProps = liveData.filter(p => String(p['Publicar'] || '').trim().toUpperCase() === 'SI');
+                            catalogProps = isAdminEmbed ? liveData : liveData.filter(p => String(p['Publicar'] || '').trim().toUpperCase() === 'SI');
                             renderSectoresMap();
                             if (window._selectedBarrioInfo) {
-                                if (window._selectedBarrioInfo.type === 'barrio') selectBarrioFromMap(window._selectedBarrioInfo.barrioName, window._selectedBarrioInfo.ring);
+                                if (window._selectedBarrioInfo.type === 'barrio') selectBarrioFromMap(window._selectedBarrioInfo.barrioName, window._selectedBarrioInfo.ring, window._selectedBarrioInfo.extraPoints);
                                 else if (window._selectedBarrioInfo.type === 'comuna') selectComunaFromMap(window._selectedBarrioInfo.comunaNum, window._selectedBarrioInfo.name, window._selectedBarrioInfo.ring);
                             } else if (!curSectorId && !curComunaNum) renderSectoresPanelHome();
                         }
@@ -3069,15 +3071,26 @@ function cargarInfoBarrioJSONP(barrioName) {
             }
         }
 
-        function selectBarrioFromMap(barrioName, ring) {
+        function selectBarrioFromMap(barrioName, ring, extraPoints) {
             curSectorId = null;
             curComunaNum = null;
             selectedFeature = null;
             selectedCenter = null;
-            window._selectedBarrioInfo = { type: 'barrio', barrioName, ring };
+            window._selectedBarrioInfo = { type: 'barrio', barrioName, ring, extraPoints: Array.isArray(extraPoints) ? extraPoints : [] };
             window._mapaTiposSeleccionados = [];
             const geom = (ring && ring.length) ? { type: 'Polygon', coordinates: [ring] } : null;
             const items = getPropsForBarrio(barrioName, geom).map(mapCatalogItem);
+            if (Array.isArray(extraPoints) && extraPoints.length) {
+                const seen = new Set(items.map(it => String(it.Codigo || '').replace(/\D/g, '') || String(it.Codigo || '').trim()).filter(Boolean));
+                extraPoints.forEach(ep => {
+                    const raw = String(ep.Codigo || ep['Código'] || '').trim();
+                    const key = raw.replace(/\D/g, '') || raw;
+                    if (!key || !seen.has(key)) {
+                        if (key) seen.add(key);
+                        items.push(ep);
+                    }
+                });
+            }
             renderBarrioFilteredPanel(barrioName || 'Barrio', items);
         }
 
@@ -3104,7 +3117,7 @@ function cargarInfoBarrioJSONP(barrioName) {
         window.addEventListener('message', function(ev) {
             if (!ev.data) return;
             if (ev.data.type === 'barrioSelected') {
-                selectBarrioFromMap(ev.data.barrio || '', ev.data.ring || null);
+                selectBarrioFromMap(ev.data.barrio || '', ev.data.ring || null, ev.data.extraPoints || []);
             } else if (ev.data.type === 'comunaSelected') {
                 selectComunaFromMap(ev.data.comuna || 0, ev.data.name || '', ev.data.ring || null);
             } else if (ev.data.type === 'coordsUpdated') {
@@ -3606,7 +3619,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                     const item = inmuebles.find(it => String(it.Codigo) === String(codigo));
                     if (!item) return;
 
-                    if (publicar === 'SI') {
+                    if (document.body.classList.contains('embed') || publicar === 'SI') {
                         abrirModalDirecto(item);
                     } else {
                         abrirModalExterno(item);
@@ -3651,7 +3664,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                     const item = inmuebles.find(it => String(it.Codigo) === String(codigo));
                     if (!item) return;
 
-                    if (publicar === 'SI') {
+                    if (document.body.classList.contains('embed') || publicar === 'SI') {
                         abrirModalDirecto(item);
                     } else {
                         abrirModalExterno(item);
