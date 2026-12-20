@@ -1988,6 +1988,28 @@ function cargarInfoBarrioJSONP(barrioName) {
             return html;
         }
 
+        const MAPA_SORT_LABELS = {
+            mayorPrecio: 'Mayor precio',
+            menorPrecio: 'Menor precio',
+            mejorRentabilidad: 'Mayor rentabilidad'
+        };
+
+        function getSavedMapaSort() {
+            try {
+                const val = localStorage.getItem('icde_mapa_sort');
+                if (val && MAPA_SORT_LABELS[val]) return val;
+            } catch (e) {}
+            return (window._mapaSort && MAPA_SORT_LABELS[window._mapaSort]) ? window._mapaSort : 'none';
+        }
+
+        function saveMapaSort(val) {
+            const clean = (val && MAPA_SORT_LABELS[val]) ? val : 'none';
+            window._mapaSort = clean;
+            try {
+                localStorage.setItem('icde_mapa_sort', clean);
+            } catch (e) {}
+        }
+
         function handleInfoBarrio(response) {
 
             const panelElem = document.getElementById('panel-contenido');
@@ -1999,8 +2021,8 @@ function cargarInfoBarrioJSONP(barrioName) {
             let filteredListDesk = inmuebles.slice();
             let currentPageDesk = 1;
             const pageSizeDesk = 12;
-            let currentSortDesk = 'none';
-            let currentSortMob = 'none';
+            let currentSortDesk = getSavedMapaSort();
+            let currentSortMob = getSavedMapaSort();
 
             function aplicarOrdenamientoDesk(lista) {
                 if (!lista || !lista.length) return lista;
@@ -2287,11 +2309,11 @@ function cargarInfoBarrioJSONP(barrioName) {
                         htmlPanel += `<div id="ordenamiento-container" style="margin-bottom:13px; margin-top: 13px; display:flex; align-items:center; gap:8px; justify-content:space-between;">
      <div class="busqueda-inmuebles-wrap"><input type="search" id="busqueda-inmuebles-mob" class="busqueda-inmuebles" placeholder="Buscar en este barrio..." autocomplete="off" /></div>
      <div class="sort-wrap">
-    <button class="sort-toggle-btn" id="sortToggleMob">Ordenar por <span class="arrow">▾</span></button>
+    <button class="sort-toggle-btn" id="sortToggleMob">${MAPA_SORT_LABELS[currentSortMob] || 'Ordenar por'} <span class="arrow">▾</span></button>
     <ul class="sort-dropdown" id="sortDropdownMob">
-      <li data-val="mayorPrecio">Mayor precio</li>
-      <li data-val="menorPrecio">Menor precio</li>
-      <li data-val="mejorRentabilidad">Mayor rentabilidad</li>
+      <li data-val="mayorPrecio"${currentSortMob === 'mayorPrecio' ? ' class="selected"' : ''}>Mayor precio</li>
+      <li data-val="menorPrecio"${currentSortMob === 'menorPrecio' ? ' class="selected"' : ''}>Menor precio</li>
+      <li data-val="mejorRentabilidad"${currentSortMob === 'mejorRentabilidad' ? ' class="selected"' : ''}>Mayor rentabilidad</li>
     </ul>
   </div>
 </div><div style="display:flex; align-items:center; gap:8px; margin:2px 0 6px;"><span style="color:#ccc; font-size:14px; font-weight:600;">Lista de inmuebles</span><span id="contadorListaMob" style="background:rgba(212,168,75,0.16); border:1px solid rgba(212,168,75,0.45); color:#d4a84b; font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px;">${inmuebles.length} inmuebles</span></div><div id="grid-inmuebles-mobile" class="grid-inmuebles" style="margin-top:8px;"></div>`;
@@ -2359,7 +2381,6 @@ function cargarInfoBarrioJSONP(barrioName) {
                     // === INICIO: Asociar listener al select de “Ordenar por” === 🟢
                     // Asociar listener al “Ordenar por”
                     // Sort dropdown mobile
-                        currentSortMob = 'none';
                         const sortToggleMob = panelElem ? panelElem.querySelector('#sortToggleMob') : document.getElementById('sortToggleMob');
                         const sortDropdownMob = panelElem ? panelElem.querySelector('#sortDropdownMob') : document.getElementById('sortDropdownMob');
                         if (sortToggleMob && sortDropdownMob) {
@@ -2376,6 +2397,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                                     sortToggleMob.classList.remove('open');
                                     sortDropdownMob.classList.remove('open');
                                     currentSortMob = li.dataset.val;
+                                    saveMapaSort(currentSortMob);
                                     aplicarOrdenamientoMob(filteredList);
                                     currentPage = 1;
                                     renderMobilePage();
@@ -2531,11 +2553,11 @@ function cargarInfoBarrioJSONP(barrioName) {
                     <div id="ordenamiento-container" style="margin-bottom:16px; display:flex; align-items:center; gap:10px; justify-content:space-between;">
      <div class="busqueda-inmuebles-wrap"><input type="search" id="busqueda-inmuebles-desk" class="busqueda-inmuebles" placeholder="Buscar en este barrio..." autocomplete="off" /></div>
      <div class="sort-wrap">
-    <button class="sort-toggle-btn" id="sortToggleDesk">Ordenar por <span class="arrow">▾</span></button>
+    <button class="sort-toggle-btn" id="sortToggleDesk">${MAPA_SORT_LABELS[currentSortDesk] || 'Ordenar por'} <span class="arrow">▾</span></button>
     <ul class="sort-dropdown" id="sortDropdownDesk">
-      <li data-val="mayorPrecio">Mayor precio</li>
-      <li data-val="menorPrecio">Menor precio</li>
-      <li data-val="mejorRentabilidad">Mayor rentabilidad</li>
+      <li data-val="mayorPrecio"${currentSortDesk === 'mayorPrecio' ? ' class="selected"' : ''}>Mayor precio</li>
+      <li data-val="menorPrecio"${currentSortDesk === 'menorPrecio' ? ' class="selected"' : ''}>Menor precio</li>
+      <li data-val="mejorRentabilidad"${currentSortDesk === 'mejorRentabilidad' ? ' class="selected"' : ''}>Mayor rentabilidad</li>
     </ul>
   </div>
 </div>
@@ -2566,6 +2588,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                                     sortToggleDesk.classList.remove('open');
                                     sortDropdownDesk.classList.remove('open');
                                     currentSortDesk = li.dataset.val;
+                                    saveMapaSort(currentSortDesk);
                                     aplicarOrdenamientoDesk(filteredListDesk);
                                     currentPageDesk = 1;
                                     renderDesktopPage(false);
