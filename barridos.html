@@ -401,6 +401,12 @@ window.addEventListener('message',ev=>{
   }
  }else if(ev.data.type==='refreshCasas'){
   loadCasas(false);
+ }else if(ev.data.type==='clearBarrioSelection'){
+  sel=null;selM=null;
+  if(!$('#panel').hidden){$('#panel').hidden=true;document.body.classList.remove('ed-open');ESid=null;}
+  adminFilterCodes=null;
+  render();
+  map.setView([2.935,-75.281],13);
  }
 });
 function renderTree(){
@@ -465,10 +471,10 @@ function render(reopenId){assignBarrios();fillFilter();grp.clearLayers();LY={};c
   if(g.t==='Point')l.bindTooltip(it.name||'(sin nombre)');
   else if(folderCat(it)==='comunas'&&it.name)l.bindTooltip(it.name,{permanent:true,direction:'center',className:'comuna-lbl'});
   grp.addLayer(l);if(g.t==='Polygon'&&folderCat(it)==='comunas'&&l.bringToBack)l.bringToBack();LY[it.id]=l}
- if(sel&&LY[sel]){const l=LY[sel];if(get(sel).geom.t==='Point'){l.setZIndexOffset(2000);if(l._icon)l._icon.classList.add('selpin')}else{l.setStyle({weight:6});l.bringToFront()}}
+ if(sel&&LY[sel]){const l=LY[sel],itSel=get(sel);if(itSel&&itSel.geom.t==='Point'){l.setZIndexOffset(2000);if(l._icon)l._icon.classList.add('selpin')}else if(itSel){l.setStyle(document.body.classList.contains('maponly')?{weight:4.5,color:'#d4a84b',fillOpacity:.32}:{weight:6});if(folderCat(itSel)!=='comunas')l.bringToFront()}}
  renderCasasMap(reopenId,minMap);renderTree();placeLabels();updateCallsBadge()}
 function fit(){const a=Object.values(LY);if(!a.length)return;const b=L.featureGroup(a).getBounds();if(b.isValid())map.fitBounds(b,{padding:[30,30]})}
-function select(id){stopEditShape();selM=null;sel=id;const it=get(id);if(it){const c=folderCat(it);openKeys.add('f:'+c);hideKeys.delete('f:'+c);if(c==='barrios'&&it._barrio){openKeys.add('b:'+it._barrio);hideKeys.delete('b:'+it._barrio)}}edit(id);render();const l=LY[id];if(l)it.geom.t==='Point'?map.setView(l.getLatLng(),Math.max(map.getZoom(),16)):map.fitBounds(l.getBounds(),{maxZoom:17})}
+function select(id){stopEditShape();selM=null;sel=id;const it=get(id);if(it&&document.body.classList.contains('maponly')&&it.geom&&it.geom.t==='Polygon'){const cat=folderCat(it);if(cat==='barrios'||cat==='comunas'){if(!$('#panel').hidden){$('#panel').hidden=true;document.body.classList.remove('ed-open');ESid=null;}render();const l=LY[id];if(l)map.fitBounds(l.getBounds(),{maxZoom:17});if(window.parent&&window.parent!==window){try{const ring=it.geom.c&&it.geom.c[0]?it.geom.c[0]:null;if(cat==='barrios')window.parent.postMessage({type:'barrioSelected',barrio:(it.name||'').trim(),ring},'*');else window.parent.postMessage({type:'comunaSelected',comuna:parseInt(String(it.name||'').replace(/\D/g,''),10)||0,name:(it.name||'').trim(),ring},'*');}catch(_){}}return;}}if(it){const c=folderCat(it);openKeys.add('f:'+c);hideKeys.delete('f:'+c);if(c==='barrios'&&it._barrio){openKeys.add('b:'+it._barrio);hideKeys.delete('b:'+it._barrio)}}edit(id);render();const l=LY[id];if(l)it.geom.t==='Point'?map.setView(l.getLatLng(),Math.max(map.getZoom(),16)):map.fitBounds(l.getBounds(),{maxZoom:17})}
 function closeEd(){stopEditShape();sel=null;ESid=null;$('#panel').hidden=true;document.body.classList.remove('ed-open');setTimeout(()=>map.invalidateSize(),40);render()}
 $('#ul').onclick=x=>{
  const ckEl=x.target.closest('input[data-ck]');

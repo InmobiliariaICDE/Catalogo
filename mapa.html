@@ -1635,11 +1635,17 @@ function mostrarPanel() {
 function ocultarPanel() {
     selectedFeature = null; selectedLayerRef = null;
     curSectorId = null; curComunaNum = null;
+    window._selectedBarrioInfo = null;
+    window._mapaTiposSeleccionados = [];
     refreshBarrioStyles();
     if (selectedLabelMarker) { map.removeLayer(selectedLabelMarker); selectedLabelMarker = null; }
     if (barrioPopup) { map.closePopup(barrioPopup); barrioPopup = null; }
     if (typeof renderSectoresMap === 'function' && comunasFeatures.length) renderSectoresMap();
     else if (initialCenter) map.setView([initialCenter.lat, initialCenter.lng], initialZoom);
+    const ifr = document.getElementById('barridosSectorFrame');
+    if (ifr && ifr.contentWindow) {
+        try { ifr.contentWindow.postMessage({ type: 'clearBarrioSelection' }, '*'); } catch (_) {}
+    }
     mostrarInstrucciones();
     const btn = document.getElementById('panel-close-btn');
     if (btn) btn.style.display = 'none';
@@ -3004,7 +3010,10 @@ function cargarInfoBarrioJSONP(barrioName) {
                 comunasFeatures = (gjRes && gjRes.features) ? gjRes.features : [];
                 catalogProps = (Array.isArray(localData) ? localData : []).filter(p => String(p['Publicar'] || '').trim().toUpperCase() === 'SI');
                 renderSectoresMap();
-                if (!curSectorId && !curComunaNum) renderSectoresPanelHome();
+                if (window._selectedBarrioInfo) {
+                    if (window._selectedBarrioInfo.type === 'barrio') selectBarrioFromMap(window._selectedBarrioInfo.barrioName, window._selectedBarrioInfo.ring);
+                    else if (window._selectedBarrioInfo.type === 'comuna') selectComunaFromMap(window._selectedBarrioInfo.comunaNum, window._selectedBarrioInfo.name, window._selectedBarrioInfo.ring);
+                } else if (!curSectorId && !curComunaNum) renderSectoresPanelHome();
 
                 // Actualizar en segundo plano desde Apps Script sin bloquear la carga inicial
                 try {
@@ -3017,7 +3026,10 @@ function cargarInfoBarrioJSONP(barrioName) {
                         if (Array.isArray(liveData) && liveData.length) {
                             catalogProps = liveData.filter(p => String(p['Publicar'] || '').trim().toUpperCase() === 'SI');
                             renderSectoresMap();
-                            if (!curSectorId && !curComunaNum) renderSectoresPanelHome();
+                            if (window._selectedBarrioInfo) {
+                                if (window._selectedBarrioInfo.type === 'barrio') selectBarrioFromMap(window._selectedBarrioInfo.barrioName, window._selectedBarrioInfo.ring);
+                                else if (window._selectedBarrioInfo.type === 'comuna') selectComunaFromMap(window._selectedBarrioInfo.comunaNum, window._selectedBarrioInfo.name, window._selectedBarrioInfo.ring);
+                            } else if (!curSectorId && !curComunaNum) renderSectoresPanelHome();
                         }
                     }
                 } catch (_) {}
@@ -3036,6 +3048,70 @@ function cargarInfoBarrioJSONP(barrioName) {
             Object.keys(countsByTipo).sort((a, b) => countsByTipo[b] - countsByTipo[a]).forEach(k => { ordered[k] = countsByTipo[k]; });
             return { totalInmuebles: (items || []).length, countsByTipo: ordered };
         }
+
+        function renderBarrioFilteredPanel(title, items) {
+            handleInfoBarrio({
+                barrioName: title,
+                general: {},
+                amenidades: [],
+                resumenInmuebles: buildResumenInmuebles(items),
+                inmuebles: items
+            });
+            const closeBtn = document.getElementById('panel-close-btn');
+            if (closeBtn) closeBtn.style.display = '';
+            const panelElem = document.getElementById('panel-contenido');
+            if (panelElem) {
+                const nav = document.createElement('div');
+                nav.style.cssText = 'padding:4px 0 8px;';
+                nav.innerHTML = `<button type="button" onclick="ocultarPanel()" style="background:none;border:0;color:#d4a84b;font-size:13px;cursor:pointer;padding:0;font-weight:600;">← Ver todos los inmuebles</button>`;
+                panelElem.prepend(nav);
+            }
+        }
+
+        function selectBarrioFromMap(barrioName, ring) {
+            curSectorId = null;
+            curComunaNum = null;
+            selectedFeature = null;
+            selectedCenter = null;
+            window._selectedBarrioInfo = { type: 'barrio', barrioName, ring };
+            window._mapaTiposSeleccionados = [];
+            const geom = (ring && ring.length) ? { type: 'Polygon', coordinates: [ring] } : null;
+            const items = getPropsForBarrio(barrioName, geom).map(mapCatalogItem);
+            renderBarrioFilteredPanel(barrioName || 'Barrio', items);
+        }
+
+        function selectComunaFromMap(comunaNum, name, ring) {
+            curSectorId = null;
+            curComunaNum = comunaNum || null;
+            selectedFeature = null;
+            selectedCenter = null;
+            window._selectedBarrioInfo = { type: 'comuna', comunaNum, name, ring };
+            window._mapaTiposSeleccionados = [];
+            let props = comunaNum ? getPropsForComuna(comunaNum) : [];
+            if (!props.length && ring && ring.length) {
+                const geom = { type: 'Polygon', coordinates: [ring] };
+                props = catalogProps.filter(p => {
+                    const lat = parseFloat(String(p['Latitud'] || '').replace(',', '.'));
+                    const lng = parseFloat(String(p['Longitud'] || '').replace(',', '.'));
+                    return !isNaN(lat) && !isNaN(lng) && lat !== 0 && ptInComunaGeom(lat, lng, geom);
+                });
+            }
+            const items = props.map(mapCatalogItem);
+            renderBarrioFilteredPanel(name || (comunaNum ? 'Comuna ' + comunaNum : 'Comuna'), items);
+        }
+
+        window.addEventListener('message', function(ev) {
+            if (!ev.data) return;
+            if (ev.data.type === 'barrioSelected') {
+                selectBarrioFromMap(ev.data.barrio || '', ev.data.ring || null);
+            } else if (ev.data.type === 'comunaSelected') {
+                selectComunaFromMap(ev.data.comuna || 0, ev.data.name || '', ev.data.ring || null);
+            } else if (ev.data.type === 'coordsUpdated') {
+                if (window.parent && window.parent !== window) {
+                    try { window.parent.postMessage(ev.data, '*'); } catch (_) {}
+                }
+            }
+        });
 
         function renderSectoresPanelHome() {
             const panelElem = document.getElementById('panel-contenido');
