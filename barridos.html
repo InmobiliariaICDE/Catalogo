@@ -508,7 +508,9 @@ function emitBarrioSelection(it){
    const cod=codeOf(x.name);
    if(cod&&(mCodes.has(cod)||allMCodes.has(cod)))continue;
    const ph=(x.photos||[]).map(p=>p.url||p.data).filter(Boolean);
-   extraPoints.push({Codigo:cod||('B-'+x.id.slice(0,6)),'Código':cod||('B-'+x.id.slice(0,6)),Nombre:x.name||'Punto de barrido',TipoDeInmueble:av(x,'Descripción')||'Casa','Tipo de inmueble':av(x,'Descripción')||'Casa',Precio:parseItemPrice(x.name)||0,Habitaciones:av(x,'Habitaciones:')||null,'Baños':av(x,'Baños:')||null,Garaje:av(x,'Garaje:')||null,Pisos:av(x,'Pisos:')||null,'Área lote':av(x,'Área de lote:')||'','Área Construida':av(x,'Area construcción:')||'',Barrio:bName,Latitud:String(x.geom.c[1]),Longitud:String(x.geom.c[0]),Publicar:'BARRIDO',Descripcion:x.notes||'','Descripción':x.notes||'',Rentabilidad:av(x,'Retorno de Inversión:')||'',Imagenes:ph.join('|'),Image:ph[0]||''});
+   const rawTipo=av(x,'Descripción');
+   const tipoClean=(rawTipo&&!/^https?:/i.test(rawTipo))?rawTipo:'Casa';
+   extraPoints.push({Codigo:cod||('B-'+x.id.slice(0,6)),'Código':cod||('B-'+x.id.slice(0,6)),Nombre:x.name||'Punto de barrido',TipoDeInmueble:tipoClean,'Tipo de inmueble':tipoClean,Precio:parseItemPrice(x.name)||0,Habitaciones:av(x,'Habitaciones:')||null,'Baños':av(x,'Baños:')||null,Garaje:av(x,'Garaje:')||null,Pisos:av(x,'Pisos:')||null,'Área lote':av(x,'Área de lote:')||'','Área Construida':av(x,'Area construcción:')||'',Barrio:bName,Latitud:String(x.geom.c[1]),Longitud:String(x.geom.c[0]),Publicar:'BARRIDO',Descripcion:x.notes||'','Descripción':x.notes||'',Rentabilidad:av(x,'Retorno de Inversión:')||'',Imagenes:ph.join('|'),Image:ph[0]||''});
   }
   window.parent.postMessage({type:'barrioSelected',barrio:bName,ring,matrizPoints,extraPoints},'*');
  }catch(_){}

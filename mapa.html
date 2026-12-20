@@ -2806,7 +2806,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                 const isLogo = url.includes('logo_premium');
                 const imgStyle = isLogo ? 'width:100%; height:100%; object-fit:contain; background:#000000; padding:8px; box-sizing:border-box;' : '';
                 html += `<div class="carrusel-slide ${i === 0 ? 'activa' : ''}">
-                            <img src="${url}" alt="${item.Nombre || 'Inmueble'}" style="${imgStyle}" loading="${i === 0 ? 'eager' : 'lazy'}" draggable="false" />
+                            <img src="${url}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='imagenes/logo_premium.png?v=2';this.style.objectFit='contain';this.style.background='#000';this.style.padding='8px';this.style.boxSizing='border-box';" alt="${item.Nombre || 'Inmueble'}" style="${imgStyle}" loading="${i === 0 ? 'eager' : 'lazy'}" draggable="false" />
                          </div>`;
             });
 
@@ -2824,7 +2824,7 @@ function cargarInfoBarrioJSONP(barrioName) {
             if (fotos.length > 1) {
                 html += `<div class="carrusel-miniaturas">`;
                 fotos.slice(0, 4).forEach((url, i) => {
-                    html += `<img src="${url}" class="carrusel-min ${i === 0 ? 'activa' : ''}" onclick="cardCarGoTo(event, '${cardId}', ${i})" loading="lazy" alt="Miniatura ${i+1}" />`;
+                    html += `<img src="${url}" referrerpolicy="no-referrer" onerror="this.style.display='none'" class="carrusel-min ${i === 0 ? 'activa' : ''}" onclick="cardCarGoTo(event, '${cardId}', ${i})" loading="lazy" alt="Miniatura ${i+1}" />`;
                 });
                 html += `</div>`;
             }
@@ -2856,7 +2856,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                 let minHtml = '';
                 for (let i = start; i < start + 4 && i < n; i++) {
                     const activaClass = i === data.idx ? ' activa' : '';
-                    minHtml += `<img src="${data.fotos[i]}" class="carrusel-min${activaClass}" onclick="cardCarGoTo(event, '${cardId}', ${i})" loading="lazy" alt="Miniatura ${i+1}"/>`;
+                    minHtml += `<img src="${data.fotos[i]}" referrerpolicy="no-referrer" onerror="this.style.display='none'" class="carrusel-min${activaClass}" onclick="cardCarGoTo(event, '${cardId}', ${i})" loading="lazy" alt="Miniatura ${i+1}"/>`;
                 }
                 minDiv.innerHTML = minHtml;
             }
@@ -5075,7 +5075,7 @@ function formatearPrecio(valor) {
   <button class="lb-close" id="lbClose">&times;</button>
   <span class="lb-counter" id="lbCounter">1 / 1</span>
   <div class="lb-img-wrap">
-    <img id="lbImg" src="" alt="">
+    <img id="lbImg" src="" alt="" referrerpolicy="no-referrer">
     <div class="lb-btns">
       <button class="lb-btn" id="lbPrev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
       <button class="lb-btn" id="lbNext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
