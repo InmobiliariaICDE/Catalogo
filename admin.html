@@ -6091,9 +6091,12 @@ function renderEditFiltrosGrid(lista){
         <div class="prop-card-selector" onclick="event.stopPropagation(); toggleProp('${eq(cod)}', this.parentElement)">${sel?'✓':'+'}</div>
         ${buildAdminPropImgHTML(d, 'adm_ef_' + eq(cod).replace(/[^a-zA-Z0-9_-]/g, '_'))}
         <div class="prop-card-body" style="padding:4px 0 8px 0;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; flex-wrap:wrap; margin-bottom:4px;">
             <div style="font-weight:bold; color:#8c8c8c; font-size:14px;">Código: ${cod}</div>
-            ${d['Inmobiliaria'] ? `<div class="prop-card-inmobiliaria" title="${eq(d['Inmobiliaria'])}">${d['Inmobiliaria']}</div>` : ''}
+            <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap; justify-content:flex-end;">
+              ${d['Inmobiliaria'] ? `<div class="prop-card-inmobiliaria" title="${eq(d['Inmobiliaria'])}">${d['Inmobiliaria']}</div>` : ''}
+              ${renderEstadoContratoBadgeHTML(d)}
+            </div>
           </div>
           <div style="font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:4px; font-weight:600;">${d['Nombre']||''}</div>
           <div style="font-weight:700; font-size:11px; margin-bottom:6px; color:#22c55e;">${formatP(d['Precio'])}</div>
@@ -7665,6 +7668,7 @@ function normalizarPropiedades(data) {
       else if (nk === 'google fotos' || nk === 'google fotos (link)' || nk === 'google fotos (link album)' || nk === 'googlefotos' || nk === 'google fotos (album)' || nk === 'google_fotos' || nk.includes('google fotos') || nk.includes('googlefotos')) k = 'Google Fotos';
       else if (nk === 'imagenes' || nk === 'fotos' || nk === 'imagen' || nk === 'galeria') k = 'Imagenes';
       else if (nk === 'contrato') k = 'Contrato';
+      else if (nk === 'estado del contrato' || nk === 'estado contrato' || nk.includes('estado del contrato')) k = 'Estado del contrato';
       else if (nk === 'publicar') k = 'Publicar';
       else if (nk === 'destacada' || nk === 'destacado') k = 'Destacada';
       else if (nk === 'rentabilidad' || nk === 'retorno' || nk.includes('retorno') || nk.includes('rentabilidad')) k = 'Retorno de la inversión';
@@ -8341,6 +8345,31 @@ function buildAdminPropImgHTML(d, cardId) {
   </div>`;
 }
 
+function renderEstadoContratoBadgeHTML(d) {
+  if (!d) return '';
+  const isExclusiva = ["Directo", "Verbal"].includes(String(d["Contrato"] || "").trim());
+  const inmobNorm = String(d["Inmobiliaria"] || "").trim().toUpperCase();
+  if (!isExclusiva || !inmobNorm.includes("ICDE")) return '';
+
+  const raw = String(d["Estado del contrato"] || d["Estado Contrato"] || "").trim();
+  if (!raw) return '';
+  const normVal = raw.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  if (normVal === 'NO APLICA' || normVal === '-' || normVal === 'N/A') return '';
+
+  let bg = '', color = '', border = '';
+  if (normVal.includes('FIRMO CONTRATO') || normVal.includes('CONTRATO FIRMADO') || normVal.includes('IMPRIMIR CONTRATO')) {
+    bg = 'rgba(34,197,94,0.16)'; color = '#4ade80'; border = 'rgba(34,197,94,0.45)';
+  } else if (normVal.includes('VERBAL') || normVal.includes('PENDIENTE') || normVal.includes('PERDIDO')) {
+    bg = 'rgba(234,179,8,0.18)'; color = '#facc15'; border = 'rgba(234,179,8,0.48)';
+  } else if (normVal.includes('SIN CONTRATO')) {
+    bg = 'rgba(239,68,68,0.18)'; color = '#f87171'; border = 'rgba(239,68,68,0.5)';
+  } else {
+    return '';
+  }
+
+  return `<span title="${eq(raw)}" style="background:${bg}; color:${color}; border:1px solid ${border}; padding:2px 6px; border-radius:4px; font-size:9px; font-weight:700; text-transform:uppercase; white-space:nowrap; max-width:110px; overflow:hidden; text-overflow:ellipsis; display:inline-block; vertical-align:middle;">${raw}</span>`;
+}
+
 function renderPropsGrid(listaForzada){
   const el=document.getElementById('propsGrid'); if(!el) return;
   let lista = listaForzada || filtrarProps(nuevoLead.filtros, true);
@@ -8375,9 +8404,12 @@ function renderPropsGrid(listaForzada){
     html += '<div class="prop-card-selector" onclick="event.stopPropagation(); toggleProp(\'' + eq(cod) + '\', this.parentElement)">' + (sel?'✓':'+') + '</div>';
     html += buildAdminPropImgHTML(d, imgCardId);
     html += '<div class="prop-card-body" style="padding:6px 10px 10px 10px;">';
-    html += '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">';
+    html += '<div style="display:flex; justify-content:space-between; align-items:center; gap:4px; flex-wrap:wrap; margin-bottom:6px;">';
     html += '<div class="prop-card-code" style="font-weight:bold; color:#8c8c8c; font-size:14px;">Código: ' + cod + '</div>';
+    html += '<div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap; justify-content:flex-end;">';
     if(inmob) html += '<div class="prop-card-inmobiliaria" title="' + eq(inmob) + '">' + inmob + '</div>';
+    html += renderEstadoContratoBadgeHTML(d);
+    html += '</div>';
     html += '</div>';
     html += '<div class="prop-card-name" style="font-size:14px; font-weight:600; color:#fff; margin:2px 0 4px 0;">' + (d['Nombre']||'') + '</div>';
     html += '<div class="prop-card-price" style="font-size:0.9rem; font-weight:700; color:#22c55e; margin-bottom:4px;">' + formatP(d['Precio']) + '</div>';
