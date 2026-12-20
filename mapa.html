@@ -77,6 +77,10 @@ body,html{margin:0;padding:0;height:100%;overflow:hidden;font-family:Outfit,sans
 #container-principal{display:flex;height:calc(100vh - 65px);width:100%;overflow:hidden}
 body.embed #banner{display:none!important}
 body.embed #container-principal{height:100vh}
+.embed-pin-wrap{background:transparent;border:0}
+.embed-pin{width:24px;height:24px;border-radius:4px;background:#0f0f11;border:1.5px solid #d4a84b;box-shadow:0 2px 6px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s}
+.embed-pin:hover{transform:scale(1.18);border-color:#fff}
+.embed-pin img{width:18px;height:18px;object-fit:contain;display:block}
 @media(max-width:768px){body.embed #container-principal{height:auto;min-height:100vh}}
 #map{flex:1;height:100%;min-height:0;background:#e8e0d8}
 #panel-lateral{width:46%;min-width:320px;background:linear-gradient(180deg,#191919,#161616);color:#ccc;border-left:1px solid rgba(190,137,57,.2);height:100%;overflow-y:auto;position:relative;box-shadow:-4px 0 24px rgba(0,0,0,.4)}
@@ -2049,6 +2053,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                 attachVerMasListenersMinimal();
                 // Enganchar click para abrir modal
                 attachCardClickListenersMinimal(pageItems);
+                if (typeof renderEmbedPropsPins === 'function') renderEmbedPropsPins(filteredList);
                 if (!pageItems.length) {
                     grid.innerHTML = '<p style="grid-column:1/-1; text-align:center; color:#999; font-size:13px; padding:20px 0;">No se encontraron inmuebles con esa búsqueda.</p>';
                 }
@@ -2119,6 +2124,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                     grid.innerHTML += generarCardInmuebleHTML(item, idx);
                 });
                 attachCardClickListeners(pageItems);
+                if (typeof renderEmbedPropsPins === 'function') renderEmbedPropsPins(filteredListDesk);
                 if (!pageItems.length) {
                     grid.innerHTML = '<p style="grid-column:1/-1; text-align:center; color:#999; font-size:13px; padding:20px 0;">No se encontraron inmuebles con esa búsqueda.</p>';
                 }
@@ -2991,8 +2997,36 @@ function cargarInfoBarrioJSONP(barrioName) {
                 Descripcion: p['Descripción'] || p['Descripcion'] || '',
                 Rentabilidad: p['Rentabilidad'] || p['Retorno de la Inversión'] || '',
                 Imagenes: p['Imagenes'] || p['Image'] || '',
-                Image: p['Image'] || ''
+                Image: p['Image'] || '',
+                Latitud: p['Latitud'] || '',
+                Longitud: p['Longitud'] || ''
             };
+        }
+
+        let embedPropsGrp = null;
+        function renderEmbedPropsPins(items) {
+            if (!document.body.classList.contains('embed') || typeof map === 'undefined' || !map) return;
+            if (!embedPropsGrp) embedPropsGrp = L.layerGroup().addTo(map);
+            embedPropsGrp.clearLayers();
+            (items || []).forEach(it => {
+                const lat = parseFloat(String(it.Latitud || '').trim().replace(',', '.'));
+                const lng = parseFloat(String(it.Longitud || '').trim().replace(',', '.'));
+                if (isNaN(lat) || isNaN(lng) || lat === 0 || lng === 0) return;
+                const pr = Number(it.Precio || 0);
+                const prTxt = pr ? ' · $' + pr.toLocaleString('es-CO') : '';
+                const tip = (it.Codigo ? it.Codigo + ' · ' : '') + (it.Nombre || '') + prTxt;
+                const ic = L.divIcon({
+                    className: 'embed-pin-wrap',
+                    html: '<div class="embed-pin"><img src="https://i.imgur.com/s3dvfne.png" alt=""></div>',
+                    iconSize: [24, 24],
+                    iconAnchor: [12, 12]
+                });
+                const mk = L.marker([lat, lng], { icon: ic, zIndexOffset: 600 }).bindTooltip(tip);
+                mk.on('click', () => {
+                    if (typeof abrirModalDirecto === 'function') abrirModalDirecto(it);
+                });
+                mk.addTo(embedPropsGrp);
+            });
         }
 
         async function initSectoresComunas() {
