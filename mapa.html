@@ -114,8 +114,11 @@ body.embed #container-principal{height:100vh}
 h2{letter-spacing:6px;text-transform:uppercase;font-size:20px}
 h3{font-weight:500}
 .grid-inmuebles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:8px}
-.card-inmueble, .card-inmueble-minimal{border-radius:10px;overflow:hidden;display:flex;flex-direction:column;background:#222;color:#ccc;cursor:pointer;border:1px solid rgba(255,255,255,.06);transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease;position:relative}
-.card-inmueble:hover, .card-inmueble-minimal:hover{transform:translateY(-4px);border-color:rgba(190,137,57,.85);box-shadow:0 14px 36px rgba(0,0,0,.75),0 0 20px rgba(190,137,57,.5),0 0 0 1.5px rgba(190,137,57,.9)}
+.card-inmueble, .card-inmueble-minimal{border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:#18181b;color:#ccc;cursor:pointer;border:none;box-shadow:3px 3px 0px rgba(0,0,0,0.3),inset 1px 1px 0px rgba(255,255,255,0.1),inset -1px -1px 0px rgba(0,0,0,0.3);transition:transform .2s ease,box-shadow .2s ease;position:relative}
+.card-inmueble:hover, .card-inmueble-minimal:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0px rgba(0,0,0,0.3),inset 1px 1px 0px rgba(212,168,75,0.35),inset -1px -1px 0px rgba(0,0,0,0.3)}
+.ribbon{width:80px;height:80px;position:absolute;top:-2px;right:-2px;overflow:hidden;pointer-events:none;z-index:12}
+.ribbon span{position:absolute;display:block;width:120px;padding:0;background:#62af00;color:#fff;height:20px;line-height:20px;font-weight:600;text-align:center;font-size:12px;transform:rotate(45deg);top:16px;right:-34px;box-shadow:0 2px 4px rgba(0,0,0,0.3)}
+.prop-card-inmobiliaria{background:rgba(212,168,75,0.15);color:#d4a84b;padding:2px 6px;border-radius:4px;font-size:9px;font-weight:700;text-transform:uppercase;border:1px solid rgba(212,168,75,0.3);white-space:nowrap;max-width:86px;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:middle}
 .card-img img{width:100%;height:150px;object-fit:cover}
 .card-img{height:150px}
 .card-info{padding:10px;flex:1;background:linear-gradient(180deg,#252525,#222);border:1px solid rgba(255,255,255,.04);border-top:none;border-radius:0 0 6px 6px}
@@ -1938,48 +1941,49 @@ function cargarInfoBarrioJSONP(barrioName) {
             return null;
         }
 
+        function generarCuerpoCardCatalogoHTML(item, fontSizeCod, fontSizeTit) {
+            const codigo = item.Codigo || '';
+            const inmob = String(item.Inmobiliaria || item['Inmobiliaria'] || '').trim();
+            const areaLote = obtenerAreaLote(item);
+            const rentTexto = obtenerRentabilidadTexto(item);
+            return `<div class="card-info" style="padding:8px 10px 10px 10px; display:flex; flex-direction:column; flex:1; text-align:left;">
+                      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:4px;">
+                        <div style="font-weight:700; color:#8c8c8c; font-size:${fontSizeCod}px;">Código: ${codigo}</div>
+                        ${inmob ? `<div class="prop-card-inmobiliaria" title="${inmob}">${inmob}</div>` : ''}
+                      </div>
+                      ${item.Nombre ? `<div style="font-size:${fontSizeTit}px; font-weight:600; color:#fff; margin:2px 0 4px 0; line-height:1.3;">${formatNombreTitle(item.Nombre)}</div>` : ''}
+                      ${item.Precio != null ? `<div style="font-size:0.9rem; font-weight:700; color:#22c55e; margin-bottom:4px;">${formatPrice(item.Precio)}</div>` : ''}
+                      <div style="display:flex; flex-direction:column; gap:4px; margin-top:6px;">
+                        <div style="display:flex; flex-wrap:wrap; gap:10px; font-size:12px; color:#ccc; align-items:center;">
+                          <span><span style="opacity:0.7; margin-right:3px;">🛏</span> Hab. ${item.Habitaciones ?? 0}</span>
+                          <span><span style="opacity:0.7; margin-right:3px;">🛁</span> Baños ${item.Baños ?? 0}</span>
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; gap:10px; font-size:12px; color:#ccc; align-items:center;">
+                          <span><span style="opacity:0.7; margin-right:3px;">🚗</span> Garaje ${item.Garaje ?? 0}</span>
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; gap:10px; font-size:12px; color:#ccc; align-items:center;">
+                          ${item.Cocina ? `<span><span style="opacity:0.7; margin-right:3px;">🍳</span> ${item.Cocina}</span>` : ''}
+                          ${item.Pisos != null && item.Pisos !== '' ? `<span>Pisos ${item.Pisos}</span>` : ''}
+                          ${areaLote ? `<span><span style="opacity:0.7; margin-right:3px;">📐</span> ${areaLote} m²</span>` : ''}
+                        </div>
+                        ${rentTexto ? `<div style="font-size:12px; font-weight:700; color:#d4a84b; margin-top:4px;">${rentTexto}</div>` : ''}
+                      </div>
+                    </div>`;
+        }
+
         function generarCardInmuebleMinimal(item, index) {
-            console.log('DEBUG generarCardInmuebleMinimal, item:', item);
             const codigo = item.Codigo || '';
             const publicar = String(item['Publicar'] || '').trim().toUpperCase();
+            const isDestacada = ["Directo", "Verbal"].includes(item.Contrato);
             const cardId = 'card-mob-' + codigo + '-' + (index || 0);
 
             let html = `<div class="card-inmueble-minimal"
                        data-codigo="${codigo}"
-                       data-publicar="${publicar}"
-                       style="
-                         border-radius:6px; overflow:hidden;
-                         display:flex; flex-direction:column; background:#262525; color:#ccc;
-                       ">`;
+                       data-publicar="${publicar}">`;
+            if (isDestacada) html += `<div class="ribbon"><span>Exclusiva</span></div>`;
 
             html += generarCardCarruselHTML(item, cardId, 140);
-
-            html += `<div class="card-info-minimal" style="padding:8px; display:flex; flex-direction:column; justify-content: space-between;">`;
-            if (item.Nombre) {
-                html += `<p class="card-nombre-minimal" style="margin:0; font-size:16px; font-weight:500; color:#fff;">
-                        ${formatNombreTitle(item.Nombre)}
-                     </p>`;
-            }
-            if (item.Precio != null) {
-                html += `<p class="card-precio-minimal" style="margin:4px 0 0 0; font-size:14px; color:#22c55e; font-weight:bold;">
-                        ${formatPrice(item.Precio)}
-                     </p>`;
-            }
-
-            html += `<div class="card-etiquetas-extra" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; font-size:12px; color:#ccc;">`;
-
-            if (item.Habitaciones != null) html += `<span class="etiqueta"><img src="https://i.imgur.com/ykKdGwE.png" class="icono-etiqueta" alt="Habitaciones"/>Hab ${item.Habitaciones}</span>`;
-            if (item.Baños != null) html += `<span class="etiqueta"><img src="https://i.imgur.com/h9NqA32.png" class="icono-etiqueta" alt="Baños"/>Baños ${item.Baños}</span>`;
-            if (item.Garaje != null) html += `<span class="etiqueta"><img src="https://i.imgur.com/4Yixa77.png" class="icono-etiqueta" alt="Garaje"/>Garaje ${item.Garaje}</span>`;
-            if (item.Cocina != null) html += `<span class="etiqueta"><img src="https://i.imgur.com/rH6cXMa.png" class="icono-etiqueta" alt="Cocina"/>Cocina ${item.Cocina}</span>`;
-            if (item.Pisos != null) html += `<span class="etiqueta"><img src="imagenes/escalera_blanca.png" class="icono-etiqueta" alt="Pisos"/>Pisos ${item.Pisos}</span>`;
-            const areaLoteMob = obtenerAreaLote(item);
-            if (areaLoteMob) html += `<span class="etiqueta"><img src="https://i.imgur.com/rz72lGC.png" class="icono-etiqueta" alt="Área"/>Lote ${areaLoteMob} m²</span>`;
-            const rentTextoMob = obtenerRentabilidadTexto(item);
-            if (rentTextoMob) html += `<span class="etiqueta">${rentTextoMob}</span>`;
-
-            html += `</div>`;
-            html += `</div>`;
+            html += generarCuerpoCardCatalogoHTML(item, 13, 13.5);
             html += `</div>`;
             return html;
         }
@@ -2851,30 +2855,16 @@ function cargarInfoBarrioJSONP(barrioName) {
         function generarCardInmuebleHTML(item, index) {
             const codigo = item.Codigo || '';
             const publicar = String(item['Publicar'] || '').trim().toUpperCase();
+            const isDestacada = ["Directo", "Verbal"].includes(item.Contrato);
             const cardId = 'card-desk-' + codigo + '-' + (index || 0);
 
             let html = `<div class="card-inmueble"
                            data-codigo="${codigo}"
                            data-publicar="${publicar}">`;
+            if (isDestacada) html += `<div class="ribbon"><span>Exclusiva</span></div>`;
 
             html += generarCardCarruselHTML(item, cardId, 175);
-
-            html += `<div class="card-info">
-                        <h4 class="card-nombre">${formatNombreTitle(item.Nombre)}</h4>
-                        <p class="card-codigo">Código: ${codigo}</p>
-                        <p class="card-precio">${formatPrice(item.Precio)}</p>
-                        <div class="card-etiquetas">`;
-            if (item.Habitaciones !== undefined && item.Habitaciones !== null) html += `<span class="etiqueta"><img src="https://i.imgur.com/ykKdGwE.png" class="icono-etiqueta" alt="Habitaciones"/>Hab ${item.Habitaciones}</span>`;
-            if (item.Baños !== undefined && item.Baños !== null) html += `<span class="etiqueta"><img src="https://i.imgur.com/h9NqA32.png" class="icono-etiqueta" alt="Baños"/>Baños ${item.Baños}</span>`;
-            if (item.Garaje !== undefined && item.Garaje !== null) html += `<span class="etiqueta"><img src="https://i.imgur.com/4Yixa77.png" class="icono-etiqueta" alt="Garaje"/>Garaje ${item.Garaje}</span>`;
-            if (item.Cocina !== undefined && item.Cocina !== null) html += `<span class="etiqueta"><img src="https://i.imgur.com/rH6cXMa.png" class="icono-etiqueta" alt="Cocina"/>Cocina ${item.Cocina}</span>`;
-            if (item.Pisos !== undefined && item.Pisos !== null) html += `<span class="etiqueta"><img src="imagenes/escalera_blanca.png" class="icono-etiqueta" alt="Pisos"/>Pisos ${item.Pisos}</span>`;
-            const areaLoteDesk = obtenerAreaLote(item);
-            if (areaLoteDesk) html += `<span class="etiqueta"><img src="https://i.imgur.com/rz72lGC.png" class="icono-etiqueta" alt="Área"/>Lote ${areaLoteDesk} m²</span>`;
-            const rentTexto = obtenerRentabilidadTexto(item);
-            if (rentTexto) html += `<span class="etiqueta">${rentTexto}</span>`;
-            html += `   </div>
-                     </div>`;
+            html += generarCuerpoCardCatalogoHTML(item, 14, 14);
             html += `</div>`;
             return html;
         }
@@ -2990,6 +2980,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                 'Área Construida': p['Área Construida'] || '',
                 Barrio: p['Barrio'] || '',
                 Contrato: p['Contrato'] || '',
+                Inmobiliaria: p['Inmobiliaria'] || '',
                 Publicar: p['Publicar'] || '',
                 PuntosClave: p['Puntos Clave'] || p['PuntosClave'] || '',
                 Descripción: p['Descripción'] || '',
