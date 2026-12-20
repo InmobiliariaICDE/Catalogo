@@ -11611,6 +11611,13 @@ function renderCitasGrilla() {
     }
   });
 
+  const lastWeekISO = weekDays[6].iso;
+  const solicitudesFuturasCount = (citas || []).filter(c => {
+    if (!c || c.estado !== 'solicito_visita') return false;
+    const iso = getFechaISO(c.fecha);
+    return iso && iso > lastWeekISO;
+  }).length;
+
   const oldGrid = document.getElementById('citasHorarioGrid');
   const prevScrollLeft = oldGrid ? oldGrid.scrollLeft : (window._lastHorarioScrollLeft || 0);
 
@@ -11647,7 +11654,7 @@ function renderCitasGrilla() {
         <div style="font-size:13px; font-weight:700; color:#fff;">📅 Semana del ${weekLabel}</div>
         <div style="font-size:11px; color:var(--muted); margin-top:1px;">${totalCitasSemana} cita${totalCitasSemana !== 1 ? 's' : ''} esta semana${totalTareasSemana > 0 ? ` · <span style="color:#c084fc; font-weight:700;">📌 ${totalTareasSemana} pendiente${totalTareasSemana !== 1 ? 's' : ''}</span>` : ''}</div>
       </div>
-      <button onclick="cambiarSemanaGrilla(1)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:7px; color:#fff; padding:5px 12px; cursor:pointer; font-size:12px; font-weight:600; transition:all 0.15s; font-family:inherit;" onmouseover="this.style.background='rgba(212,168,75,0.12)'; this.style.borderColor='rgba(212,168,75,0.4)';" onmouseout="this.style.background='rgba(255,255,255,0.06)'; this.style.borderColor='rgba(255,255,255,0.1)';">Siguiente ►</button>
+      <button onclick="cambiarSemanaGrilla(1)" class="${solicitudesFuturasCount > 0 ? 'cita-solicitud-pendiente' : ''}" title="${solicitudesFuturasCount > 0 ? `Hay ${solicitudesFuturasCount} solicitud(es) pendiente(s) en próximas semanas` : 'Semana siguiente'}" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:7px; color:#fff; padding:5px 12px; cursor:pointer; font-size:12px; font-weight:600; transition:all 0.15s; font-family:inherit;" onmouseover="if(!this.classList.contains('cita-solicitud-pendiente')){this.style.background='rgba(212,168,75,0.12)'; this.style.borderColor='rgba(212,168,75,0.4)';}" onmouseout="if(!this.classList.contains('cita-solicitud-pendiente')){this.style.background='rgba(255,255,255,0.06)'; this.style.borderColor='rgba(255,255,255,0.1)';}">Siguiente ►</button>
     </div>
     <!-- Timetable grid -->
     <div id="citasHorarioGrid" style="overflow-x:auto; overflow-y:visible; max-height:none; border-radius:10px; border:1px solid rgba(255,255,255,0.07); background:#111113; box-shadow:0 4px 20px rgba(0,0,0,0.4); -webkit-overflow-scrolling:touch; width:100%; box-sizing:border-box;">
