@@ -11648,9 +11648,20 @@ function renderCitasGrilla() {
       }
     </style>
     <!-- Week navigation header -->
-    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; padding:8px 12px; background:rgba(255,255,255,0.04); border-radius:10px; border:1px solid rgba(255,255,255,0.07);">
-      <button onclick="cambiarSemanaGrilla(-1)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:7px; color:#fff; padding:5px 12px; cursor:pointer; font-size:12px; font-weight:600; transition:all 0.15s; font-family:inherit;" onmouseover="this.style.background='rgba(212,168,75,0.12)'; this.style.borderColor='rgba(212,168,75,0.4)';" onmouseout="this.style.background='rgba(255,255,255,0.06)'; this.style.borderColor='rgba(255,255,255,0.1)';">◄ Anterior</button>
-      <button onclick="cambiarSemanaGrilla(1)" class="${solicitudesFuturasCount > 0 ? 'cita-solicitud-pendiente' : ''}" title="${solicitudesFuturasCount > 0 ? `Hay ${solicitudesFuturasCount} solicitud(es) pendiente(s) en próximas semanas` : 'Semana siguiente'}" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:7px; color:#fff; padding:5px 12px; cursor:pointer; font-size:12px; font-weight:600; transition:all 0.15s; font-family:inherit;" onmouseover="if(!this.classList.contains('cita-solicitud-pendiente')){this.style.background='rgba(212,168,75,0.12)'; this.style.borderColor='rgba(212,168,75,0.4)';}" onmouseout="if(!this.classList.contains('cita-solicitud-pendiente')){this.style.background='rgba(255,255,255,0.06)'; this.style.borderColor='rgba(255,255,255,0.1)';}">Siguiente ►</button>
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; padding:8px 12px; background:rgba(255,255,255,0.04); border-radius:10px; border:1px solid rgba(255,255,255,0.07);">
+      <button onclick="cambiarSemanaGrilla(-1)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:7px; color:#fff; padding:5px 12px; cursor:pointer; font-size:12px; font-weight:600; transition:all 0.15s; font-family:inherit; height:34px;" onmouseover="this.style.background='rgba(212,168,75,0.12)'; this.style.borderColor='rgba(212,168,75,0.4)';" onmouseout="this.style.background='rgba(255,255,255,0.06)'; this.style.borderColor='rgba(255,255,255,0.1)';">◄ Anterior</button>
+      <div style="display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;">
+        <button class="chip-filtro" id="btnCitasPendientesHeader" onclick="abrirActividadesPendientesModal()" title="Ver lista de actividades y citas pendientes" style="gap:6px; display:flex; align-items:center; height:34px; padding:0 12px; font-size:12px; font-weight:700; border-radius:8px; background:linear-gradient(135deg, rgba(236,72,153,0.18), rgba(212,168,75,0.12)); border:1px solid rgba(236,72,153,0.45); color:#fff; cursor:pointer; flex-shrink:0; transition:all 0.2s;" onmouseover="this.style.transform='scale(1.03)'; this.style.borderColor='#ec4899';" onmouseout="this.style.transform='scale(1)'; this.style.borderColor='rgba(236,72,153,0.45)';">
+          <span style="font-size:13px;">⚡</span>
+          <span>Pendientes</span>
+          <span id="badgeCitasPendientesCount" style="background:#ec4899; color:#fff; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px; margin-left:2px;">0</span>
+        </button>
+        <button class="btn-nueva-cita-premium" onclick="abrirVisitaModal()" style="height:34px; padding:0 14px; font-size:12px; border-radius:8px; flex-shrink:0; white-space:nowrap;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          Nueva Cita
+        </button>
+      </div>
+      <button onclick="cambiarSemanaGrilla(1)" class="${solicitudesFuturasCount > 0 ? 'cita-solicitud-pendiente' : ''}" title="${solicitudesFuturasCount > 0 ? `Hay ${solicitudesFuturasCount} solicitud(es) pendiente(s) en próximas semanas` : 'Semana siguiente'}" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:7px; color:#fff; padding:5px 12px; cursor:pointer; font-size:12px; font-weight:600; transition:all 0.15s; font-family:inherit; height:34px;" onmouseover="if(!this.classList.contains('cita-solicitud-pendiente')){this.style.background='rgba(212,168,75,0.12)'; this.style.borderColor='rgba(212,168,75,0.4)';}" onmouseout="if(!this.classList.contains('cita-solicitud-pendiente')){this.style.background='rgba(255,255,255,0.06)'; this.style.borderColor='rgba(255,255,255,0.1)';}">Siguiente ►</button>
     </div>
     <!-- Timetable grid -->
     <div id="citasHorarioGrid" style="overflow-x:auto; overflow-y:visible; max-height:none; border-radius:10px; border:1px solid rgba(255,255,255,0.07); background:#111113; box-shadow:0 4px 20px rgba(0,0,0,0.4); -webkit-overflow-scrolling:touch; width:100%; box-sizing:border-box;">
@@ -11669,6 +11680,9 @@ function renderCitasGrilla() {
     newGrid.addEventListener('scroll', function() {
       window._lastHorarioScrollLeft = newGrid.scrollLeft;
     }, { passive: true });
+  }
+  if (typeof actualizarAlertaCitasPendientes === 'function') {
+    actualizarAlertaCitasPendientes();
   }
 }
 
@@ -11772,46 +11786,6 @@ function abrirVisitaModalConFecha(fecha, hora) {
 
 function renderCitas(){
   document.getElementById('mainContent').innerHTML=`
-    <!-- PANEL DE CONTROLES -->
-    <style>
-      .citas-topbar-row { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:nowrap; width:100%; padding:0 4px; box-sizing:border-box; overflow-x:auto; scrollbar-width:none; }
-      .citas-topbar-row::-webkit-scrollbar { display:none; }
-      .citas-topbar-row .chip-filtro { padding:6px 10px !important; font-size:12px !important; white-space:nowrap; flex-shrink:0; }
-      .citas-topbar-row .pc-buscar-row-premium { width:155px; min-width:120px; flex:0 1 155px; height:34px; }
-      .citas-topbar-row .btn-nueva-cita-premium { height:34px !important; padding:0 12px !important; font-size:12px !important; }
-      .citas-topbar-row #btnCitasPendientesHeader { height:34px !important; padding:0 10px !important; font-size:12px !important; }
-      @media (max-width: 768px) {
-        .citas-topbar-row { flex-wrap:wrap; row-gap:8px; }
-        .citas-topbar-row .pc-buscar-row-premium { width:100%; flex:1; }
-      }
-    </style>
-    <div class="panel-section citas-header-panel-section" style="padding: 4px 4px; background: rgba(255,255,255,0.04); border: none; border-radius: 16px; box-shadow: 3px 3px 6px rgba(0,0,0,0.4), inset 1px 1px 0px rgba(255,255,255,0.1), inset -1px -1px 0px rgba(0,0,0,0.3); margin: 4px 0px 4px;">
-      <div class="citas-topbar-row">
-        <!-- BUSCADOR Y ACCIONES -->
-        <div class="citas-controls-right" style="display:flex; align-items:center; gap:8px; justify-content: space-between; width: 100%; flex-wrap: nowrap; min-width: 0;">
-          <button class="chip-filtro" id="btnCitasPendientesHeader" onclick="abrirActividadesPendientesModal()" title="Ver lista de actividades y citas pendientes" style="gap:6px; display:flex; align-items:center; height:38px; padding:0 12px; font-weight:700; border-radius:8px; background:linear-gradient(135deg, rgba(236,72,153,0.18), rgba(212,168,75,0.12)); border:1px solid rgba(236,72,153,0.45); color:#fff; cursor:pointer; flex-shrink:0; transition:all 0.2s;" onmouseover="this.style.transform='scale(1.03)'; this.style.borderColor='#ec4899';" onmouseout="this.style.transform='scale(1)'; this.style.borderColor='rgba(236,72,153,0.45)';">
-            <span style="font-size:14px;">⚡</span>
-            <span>Pendientes</span>
-            <span id="badgeCitasPendientesCount" style="background:#ec4899; color:#fff; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px; margin-left:2px;">0</span>
-          </button>
-          <div class="leads-search-row">
-            <div class="pc-buscar-row-premium" style="margin-bottom: 0; flex-shrink: 1; min-width: 0;">
-              <span class="bn-icon" style="padding:0 8px 0 12px; color: var(--gold); flex-shrink:0;">
-                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              </span>
-              <input type="text" id="searchCitasInput" placeholder="Buscar por cliente..." value="${searchTermCitas}" oninput="buscarCitas(this.value)" style="font-size:13px; background: transparent; color: #fff; border: none; outline: none; width: 100%; min-width: 0;"/>
-              ${searchTermCitas ? `<button class="btn-limpiar-pc" style="padding:0 12px; border-radius:0 8px 8px 0; font-size:12px; color: #aaa; background: transparent; cursor: pointer; transition: color 0.2s; border: none; flex-shrink:0;" onclick="buscarCitas(''); document.getElementById('searchCitasInput').value=''" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#aaa'">✕</button>` : ''}
-            </div>
-
-            <button class="btn-nueva-cita-premium" onclick="abrirVisitaModal()" style="height: 38px; border-radius: 8px; flex-shrink: 0; white-space: nowrap;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-              Nueva Cita
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-    
     <div class="citas-layout-nuevo" style="display:grid; grid-template-columns: ${citasCalendarVisible ? '320px 1fr' : '1fr'}; gap:24px; align-items:start;">
       ${citasCalendarVisible ? `
       <div id="calendarContainerWrap" style="display: flex; flex-direction: column; gap: 20px;">
