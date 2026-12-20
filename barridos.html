@@ -105,6 +105,7 @@ body.embed .pin.cheapest img{animation:none!important}
 @keyframes hoverGoldPulse{0%,100%{transform:scale(.95);opacity:1;box-shadow:0 0 0 0 rgba(251,191,36,.98),0 0 18px 6px rgba(245,158,11,.92)}50%{transform:scale(1.55);opacity:.38;box-shadow:0 0 0 14px rgba(251,191,36,0),0 0 28px 10px rgba(250,204,21,.98)}}
 @keyframes hoverGoldIconPulse{0%,100%{transform:scale(1.22);filter:drop-shadow(0 0 6px #fde047) drop-shadow(0 0 12px #f59e0b)}50%{transform:scale(1.48);filter:drop-shadow(0 0 14px #fef08a) drop-shadow(0 0 24px #d97706)}}
 .hover-gold-pin{z-index:99999!important}
+.hover-gold-pin.cheap-pin .pin::before{opacity:0!important}
 .hover-gold-pin .pin{position:relative}
 .hover-gold-pin .pin::after{content:"";position:absolute;left:-6px;top:-6px;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle,rgba(253,224,71,.96) 0%,rgba(245,158,11,.55) 55%,transparent 100%);animation:hoverGoldPulse .75s infinite ease-in-out;z-index:-1;pointer-events:none}
 .hover-gold-pin .pin img{animation:hoverGoldIconPulse .75s infinite ease-in-out!important;position:relative;z-index:2}
@@ -435,9 +436,13 @@ function applyHoverGoldPin(codigo){
  const normRaw=_hoverGoldCode.toUpperCase();
  const isBId=/^B-/i.test(_hoverGoldCode);
  const normDig=isBId?'':_hoverGoldCode.replace(/\D/g,'');
+ const normNum=normDig?(normDig.replace(/^0+/,'')||'0'):'';
  const matched=layers.filter(l=>(l._propCodes||[]).some(c=>{
   const cu=String(c).trim().toUpperCase();
-  return cu===normRaw||(normDig&&!/^B-/i.test(cu)&&cu.replace(/\D/g,'')===normDig);
+  if(cu===normRaw)return true;
+  if(!normDig||/^B-/i.test(cu))return false;
+  const cd=cu.replace(/\D/g,'');
+  return cd===normDig||(cd&&(cd.replace(/^0+/,'')||'0')===normNum);
  }));
  matched.forEach(l=>{
   if(l._baseZIndex===undefined)l._baseZIndex=(l.options&&l.options.zIndexOffset)||0;

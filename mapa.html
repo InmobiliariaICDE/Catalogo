@@ -1647,6 +1647,7 @@ function ocultarPanel() {
     else if (initialCenter) map.setView([initialCenter.lat, initialCenter.lng], initialZoom);
     const ifr = document.getElementById('barridosSectorFrame');
     if (ifr && ifr.contentWindow) {
+        try { ifr.contentWindow.postMessage({ type: 'highlightProp', codigo: null }, '*'); } catch (_) {}
         try { ifr.contentWindow.postMessage({ type: 'clearBarrioSelection' }, '*'); } catch (_) {}
     }
     mostrarInstrucciones();
@@ -3699,6 +3700,8 @@ function cargarInfoBarrioJSONP(barrioName) {
                 const codigo = card.dataset.codigo;
                 const publicar = (card.dataset.publicar || '').trim().toUpperCase();
 
+                card.onmouseenter = () => enviarHighlightMapa(codigo);
+                card.onmouseleave = () => enviarHighlightMapa(null);
                 card.onclick = null;
 
                 card.addEventListener('click', (e) => {
