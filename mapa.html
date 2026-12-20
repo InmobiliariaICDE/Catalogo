@@ -1640,7 +1640,6 @@ function ocultarPanel() {
     selectedFeature = null; selectedLayerRef = null;
     curSectorId = null; curComunaNum = null;
     window._selectedBarrioInfo = null;
-    window._mapaTiposSeleccionados = [];
     refreshBarrioStyles();
     if (selectedLabelMarker) { map.removeLayer(selectedLabelMarker); selectedLabelMarker = null; }
     if (barrioPopup) { map.closePopup(barrioPopup); barrioPopup = null; }
@@ -2010,6 +2009,25 @@ function cargarInfoBarrioJSONP(barrioName) {
             } catch (e) {}
         }
 
+        function getSavedMapaTipos() {
+            try {
+                const raw = localStorage.getItem('icde_mapa_tipos');
+                const arr = raw ? JSON.parse(raw) : [];
+                if (Array.isArray(arr)) return arr.map(v => String(v || '').trim()).filter(Boolean);
+            } catch (e) {}
+            return Array.isArray(window._mapaTiposSeleccionados)
+                ? window._mapaTiposSeleccionados.map(v => String(v || '').trim()).filter(Boolean)
+                : [];
+        }
+
+        function saveMapaTipos(arr) {
+            const clean = Array.isArray(arr) ? arr.map(v => String(v || '').trim()).filter(Boolean) : [];
+            window._mapaTiposSeleccionados = clean;
+            try {
+                localStorage.setItem('icde_mapa_tipos', JSON.stringify(clean));
+            } catch (e) {}
+        }
+
         function handleInfoBarrio(response) {
 
             const panelElem = document.getElementById('panel-contenido');
@@ -2217,7 +2235,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                 }
 
                 // Extraer datos
-                window._mapaTiposSeleccionados = Array.isArray(window._mapaTiposSeleccionados) ? window._mapaTiposSeleccionados : [];
+                window._mapaTiposSeleccionados = getSavedMapaTipos();
                 const _fmtTipoLbl = arr => !arr || arr.length === 0 ? 'Tipo de inmueble' : (arr.length === 1 ? arr[0] : `Tipo de inmueble (${arr.length})`);
                 const barrioName = response.barrioName || 'Barrio';
                 const general = response.general || {};
@@ -2480,6 +2498,7 @@ function cargarInfoBarrioJSONP(barrioName) {
                                 if (tipoVal) {
                                     if (on && !window._mapaTiposSeleccionados.includes(tipoVal)) window._mapaTiposSeleccionados.push(tipoVal);
                                     if (!on) window._mapaTiposSeleccionados = window._mapaTiposSeleccionados.filter(x => x !== tipoVal);
+                                    saveMapaTipos(window._mapaTiposSeleccionados);
                                 }
                                 if (tipoToggleMobLabel) {
                                     tipoToggleMobLabel.textContent = _fmtTipoLbl(window._mapaTiposSeleccionados);
@@ -2658,13 +2677,14 @@ function cargarInfoBarrioJSONP(barrioName) {
                             if (tipoVal) {
                                 if (on && !window._mapaTiposSeleccionados.includes(tipoVal)) window._mapaTiposSeleccionados.push(tipoVal);
                                 if (!on) window._mapaTiposSeleccionados = window._mapaTiposSeleccionados.filter(x => x !== tipoVal);
+                                saveMapaTipos(window._mapaTiposSeleccionados);
                             }
                             if (tipoToggleDeskLabel) {
                                 tipoToggleDeskLabel.textContent = _fmtTipoLbl(window._mapaTiposSeleccionados);
                             }
                             filteredListDesk = aplicarFiltrosDesk();
                             currentPageDesk = 1;
-                            renderDesktopPage(true); // true: sí hace scroll al cambiar filtro
+                            renderDesktopPage(false); // mantener scroll donde está el usuario
                         });
                     });
                     
@@ -3129,7 +3149,7 @@ function cargarInfoBarrioJSONP(barrioName) {
             const mPts = Array.isArray(matrizPoints) ? matrizPoints : [];
             const ePts = Array.isArray(extraPoints) ? extraPoints : [];
             window._selectedBarrioInfo = { type: 'barrio', barrioName, ring, extraPoints: ePts, matrizPoints: mPts };
-            window._mapaTiposSeleccionados = [];
+            window._mapaTiposSeleccionados = getSavedMapaTipos();
             const geom = (ring && ring.length) ? { type: 'Polygon', coordinates: [ring] } : null;
             const items = getPropsForBarrio(barrioName, geom).map(mapCatalogItem);
             if (mPts.length) mergeByCodigo(items, mPts.map(mapCatalogItem));
@@ -3143,7 +3163,11 @@ function cargarInfoBarrioJSONP(barrioName) {
                     const beforeLen = items.length;
                     mergeByCodigo(items, premList);
                     if (items.length > beforeLen) {
+                        const deskWasOpen = !!document.querySelector('#tipoWrapDesk.open');
+                        const mobWasOpen = !!document.querySelector('#tipoWrapMob.open');
                         renderBarrioFilteredPanel(barrioName || 'Barrio', items);
+                        if (deskWasOpen) document.getElementById('tipoWrapDesk')?.classList.add('open');
+                        if (mobWasOpen) document.getElementById('tipoWrapMob')?.classList.add('open');
                     }
                 });
             }
@@ -3155,7 +3179,7 @@ function cargarInfoBarrioJSONP(barrioName) {
             selectedFeature = null;
             selectedCenter = null;
             window._selectedBarrioInfo = { type: 'comuna', comunaNum, name, ring };
-            window._mapaTiposSeleccionados = [];
+            window._mapaTiposSeleccionados = getSavedMapaTipos();
             let props = comunaNum ? getPropsForComuna(comunaNum) : [];
             if (!props.length && ring && ring.length) {
                 const geom = { type: 'Polygon', coordinates: [ring] };
