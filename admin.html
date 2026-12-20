@@ -11777,10 +11777,22 @@ function abrirVisitaModalConFecha(fecha, hora) {
 function renderCitas(){
   document.getElementById('mainContent').innerHTML=`
     <!-- PANEL DE CONTROLES -->
+    <style>
+      .citas-topbar-row { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:nowrap; width:100%; padding:0 4px; box-sizing:border-box; overflow-x:auto; scrollbar-width:none; }
+      .citas-topbar-row::-webkit-scrollbar { display:none; }
+      .citas-topbar-row .chip-filtro { padding:6px 10px !important; font-size:12px !important; white-space:nowrap; flex-shrink:0; }
+      .citas-topbar-row .pc-buscar-row-premium { width:155px; min-width:120px; flex:0 1 155px; height:34px; }
+      .citas-topbar-row .btn-nueva-cita-premium { height:34px !important; padding:0 12px !important; font-size:12px !important; }
+      .citas-topbar-row #btnCitasPendientesHeader { height:34px !important; padding:0 10px !important; font-size:12px !important; }
+      @media (max-width: 768px) {
+        .citas-topbar-row { flex-wrap:wrap; row-gap:8px; }
+        .citas-topbar-row .pc-buscar-row-premium { width:100%; flex:1; }
+      }
+    </style>
     <div class="panel-section citas-header-panel-section" style="padding: 4px 4px; background: rgba(255,255,255,0.04); border: none; border-radius: 16px; box-shadow: 3px 3px 6px rgba(0,0,0,0.4), inset 1px 1px 0px rgba(255,255,255,0.1), inset -1px -1px 0px rgba(0,0,0,0.3); margin: 4px 0px 4px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap: 10px; flex-wrap: wrap; width: 100%; padding: 0 4px; box-sizing: border-box; row-gap: 12px;">
+      <div class="citas-topbar-row">
         <!-- FILTROS (IZQUIERDA) -->
-        <div class="chips-row-container" style="display:flex; gap:4px; flex-wrap: nowrap; align-items: center; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; scrollbar-width: none;">
+        <div class="chips-row-container" style="display:flex; gap:4px; flex-wrap: nowrap; align-items: center; flex-shrink:0;">
           <button class="chip-filtro ${citasActiveFilterType === 'hoy' ? 'sel' : ''}" onclick="filterCitas('hoy',this)">Hoy</button>
           <button class="chip-filtro ${citasActiveFilterType === 'semana' ? 'sel' : ''}" onclick="filterCitas('semana',this)">Semana</button>
           <button class="chip-filtro ${citasActiveFilterType === 'mes' ? 'sel' : ''}" onclick="filterCitas('mes',this)">Mes</button>
