@@ -329,7 +329,7 @@ function matchBarrioName(raw,pt){
  if(pt){const h=B_POLYS.find(p=>pipRing([pt[1],pt[0]],p.ring));if(h)return h.name}
  return'LAS GRANJAS';
 }
-const openKeys=new Set(['f:barrios','b:LAS GRANJAS','m:LAS GRANJAS']),hideKeys=new Set();
+const openKeys=new Set(['f:barrios','b:LAS GRANJAS','m:LAS GRANJAS']),hideKeys=new Set(['f:comunas']);
 let MCASAS=[],ALL_MATRIZ_RAW=[],selM=null,adminFilterCodes=null,_qAddrMode=false;
 function isItemHidden(it){
  const c=folderCat(it);if(hideKeys.has('f:'+c))return true;
@@ -337,7 +337,7 @@ function isItemHidden(it){
  return false;
 }
 function isMatrizHidden(b){return hideKeys.has('f:barrios')||hideKeys.has('b:'+b)||hideKeys.has('m:'+b)}
-function baseVisible(){const f=$('#fl').value,q=_qAddrMode?'':$('#q').value.toLowerCase(),em=document.body.classList.contains('embed');return S.items.filter(i=>!dupOld(i)&&(!em||(i.geom.t!=='Point'&&folderCat(i)!=='comunas'))&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!adminFilterCodes||i.geom.t!=='Point'||adminFilterCodes.has(codeOf(i.name)))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
+function baseVisible(){const f=$('#fl').value,q=_qAddrMode?'':$('#q').value.toLowerCase(),em=document.body.classList.contains('embed'),mo=document.body.classList.contains('maponly');return S.items.filter(i=>!dupOld(i)&&(!em||i.geom.t!=='Point')&&(!(em||mo)||folderCat(i)!=='comunas')&&(f==='__trash'?i.deleted:!i.deleted&&(f==='all'||i.layer===f))&&(!adminFilterCodes||i.geom.t!=='Point'||adminFilterCodes.has(codeOf(i.name)))&&(!q||(i.name+' '+i.notes+' '+i.attrs.map(a=>a.v).join(' ')).toLowerCase().includes(q)))}
 function visible(){return baseVisible().filter(i=>!isItemHidden(i))}
 function parsePNum(v){const n=+String(v||'').replace(/[^\d]/g,'');return n>0?n:0}
 function parseItemPrice(s){const m=String(s||'').match(/\$\s*([\d.,]+)\s*(mll|mill|m)?/i);if(!m)return 0;if(m[2])return(+m[1].replace(/\./g,'').replace(',','.')||0)*1e6;const n=+m[1].replace(/[^\d]/g,'')||0;return n>0&&n<1e5?n*1e6:n}
@@ -1193,6 +1193,7 @@ async function loadComunas(){
   }catch(_){}
   return;
  }
+ if(document.body.classList.contains('maponly'))return;
  if(S.meta.comunas1||S.items.some(i=>!i.deleted&&folderCat(i)==='comunas'))return;
  try{
   const r=await fetch('https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/comunas_neiva_1/FeatureServer/0/query?where=1%3D1&outFields=comuna&f=geojson');
