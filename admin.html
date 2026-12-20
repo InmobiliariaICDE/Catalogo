@@ -5746,7 +5746,7 @@ function buildFiltrosBar(containerId, pfx, initVals){
         </div>
       </div>
       <div id="mapaContenedor_${pfx}" style="position: relative;">
-        <iframe id="iframeBarridos_${pfx}" data-src="barridos.html?embed=1&v=26" onload="actualizarPinesMapa('${pfx}', true)" title="Mapa de Barridos ICDE" style="width:100%; height:100%; border:0; border-radius:12px; display:block; background:#f1f5f4;"></iframe>
+        <iframe id="iframeBarridos_${pfx}" data-src="barridos.html?embed=1&v=27" onload="actualizarPinesMapa('${pfx}', true, true)" title="Mapa de Barridos ICDE" style="width:100%; height:100%; border:0; border-radius:12px; display:block; background:#f1f5f4;"></iframe>
       </div>
     </div>`;
 
@@ -7875,18 +7875,19 @@ async function cargarProps(){
       return p;
     });
 
-    // Notificar a los mapas embebidos que se recargaron datos de la matriz
-    document.querySelectorAll('iframe[id^="iframeBarridos_"]').forEach(ifr => {
-      if (ifr.contentWindow && ifr.getAttribute('src')) {
-        try { ifr.contentWindow.postMessage({ type: 'refreshCasas' }, '*'); } catch(e) {}
-      }
-    });
-
     // Agregar las propiedades nuevas creadas desde el admin que no están en remoteProps
     const remoteCodigos = new Set(remoteProps.map(p => p['Código']));
     customProps.forEach(custom => {
       if (!remoteCodigos.has(custom['Código'])) {
         allProps.push(custom);
+      }
+    });
+
+    // Notificar a los mapas embebidos con los datos ya cargados en memoria
+    const embedProps = getEmbedMapProps();
+    document.querySelectorAll('iframe[id^="iframeBarridos_"]').forEach(ifr => {
+      if (ifr.contentWindow && ifr.getAttribute('src')) {
+        try { ifr.contentWindow.postMessage({ type: 'refreshCasas', props: embedProps }, '*'); } catch(e) {}
       }
     });
     
@@ -8135,7 +8136,7 @@ function renderNuevo(){
           mapCont.classList.add('open');
           const ifr = document.getElementById('iframeBarridos_nl');
           if(ifr && !ifr.getAttribute('src')) {
-            ifr.setAttribute('src', ifr.getAttribute('data-src') || 'barridos.html?embed=1&v=26');
+            ifr.setAttribute('src', ifr.getAttribute('data-src') || 'barridos.html?embed=1&v=27');
           } else if(ifr) {
             actualizarPinesMapa('nl', true);
           }
@@ -19484,7 +19485,7 @@ function toggleMapa(pfx) {
     container.classList.add('open');
     const ifr = document.getElementById(`iframeBarridos_${pfx}`);
     if (ifr && !ifr.getAttribute('src')) {
-      ifr.setAttribute('src', ifr.getAttribute('data-src') || 'barridos.html?embed=1&v=26');
+      ifr.setAttribute('src', ifr.getAttribute('data-src') || 'barridos.html?embed=1&v=27');
     } else if (ifr) {
       actualizarPinesMapa(pfx, true);
     }
@@ -20064,7 +20065,30 @@ function initMapa(pfx) {
 }
 
 
-function actualizarPinesMapa(pfx, forceFit = false) {
+function getEmbedMapProps() {
+  if (!Array.isArray(allProps) || !allProps.length) return [];
+  return allProps
+    .filter(p => !p.isKmzOnly)
+    .map(p => ({
+      'Código': p['Código'] || '',
+      'Nombre': p['Nombre'] || '',
+      'Precio': p['Precio'] || '',
+      'Tipo de inmueble': p['Tipo de inmueble'] || '',
+      'Barrio': p['Barrio'] || '',
+      'Contrato': p['Contrato'] || '',
+      'Habitaciones': p['Habitaciones'] || '',
+      'Baños': p['Baños'] || '',
+      'Garaje': p['Garaje'] || '',
+      'Área Construida': p['Área Construida'] || '',
+      'Google Fotos': p['Google Fotos'] || '',
+      'Imagenes': p['Imagenes'] || p['Image'] || '',
+      'Publicar': p['Publicar'] || '',
+      'Latitud': p['Latitud'] || p['Lat'] || '',
+      'Longitud': p['Longitud'] || p['Lng'] || ''
+    }));
+}
+
+function actualizarPinesMapa(pfx, forceFit = false, includeProps = false) {
   let propsToShow = [];
   if(pfx === 'nl') {
     propsToShow = filtrarProps(nuevoLead.filtros, true, true);
@@ -20078,7 +20102,9 @@ function actualizarPinesMapa(pfx, forceFit = false) {
   if (ifr && ifr.contentWindow && ifr.getAttribute('src')) {
     const codes = propsToShow.map(p => String(p['Código'] || '').trim()).filter(Boolean);
     const hasActiveFilter = propsToShow.length < allProps.length;
-    ifr.contentWindow.postMessage({ type: 'adminFilter', codes, hasActiveFilter, forceFit }, '*');
+    const payload = { type: 'adminFilter', codes, hasActiveFilter, forceFit };
+    if (includeProps && allProps.length) payload.props = getEmbedMapProps();
+    ifr.contentWindow.postMessage(payload, '*');
   }
 
   if(!leafletMap) return;
