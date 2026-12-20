@@ -2764,6 +2764,15 @@ function cargarInfoBarrioJSONP(barrioName) {
             }
         }
 
+        function normalizarFotoMapa(u) {
+            const url = String(u || '').trim();
+            if (!url) return '';
+            if (/^https?:\/\/mymaps\.usercontent\.google\.com\//i.test(url)) {
+                return 'https://wsrv.nl/?url=' + encodeURIComponent(url) + '&w=900&output=webp';
+            }
+            return url;
+        }
+
         function obtenerFotosInmueble(item) {
             const publicar = String(item['Publicar'] || '').trim().toUpperCase();
             const HIGH_RES_LOGO = 'imagenes/logo_premium.png?v=2';
@@ -2778,11 +2787,11 @@ function cargarInfoBarrioJSONP(barrioName) {
                     .split('|')
                     .map(function(u){ return u.trim(); })
                     .filter(function(u){ return u.length > 5 && !esLogoAntiguo(u); })
-                    .forEach(function(u){ fotos.push(u); });
+                    .forEach(function(u){ fotos.push(normalizarFotoMapa(u)); });
             }
 
             if (!fotos.length && item.Image && !esLogoAntiguo(item.Image)) {
-                fotos.push(item.Image);
+                fotos.push(normalizarFotoMapa(item.Image));
             }
 
             const isAdminEmbed = document.body.classList.contains('embed');
