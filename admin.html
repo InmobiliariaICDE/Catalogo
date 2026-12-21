@@ -7286,7 +7286,8 @@ async function autoSyncDrive() {
       }
       return true;
     });
-    const cloudLeads = normalizarIdsLeads(filteredData).map(l => ({ ...l, fromCloud: true }));
+    const cloudLeadsRaw = normalizarIdsLeads(filteredData).map(l => ({ ...l, fromCloud: true }));
+    const cloudLeads = applyPendingLeadEdits(cloudLeadsRaw, { skipRetry: true });
 
     // Preservar todos los leads creados localmente que aún no llegaron a la nube
     const localTemps = leads.filter(l => {
@@ -7436,7 +7437,8 @@ async function cargarLeads(){
         }
         return true;
       });
-      leads = normalizarIdsLeads(filteredData).map(l => ({ ...l, fromCloud: true }));
+      const cloudLeads = normalizarIdsLeads(filteredData).map(l => ({ ...l, fromCloud: true }));
+      leads = applyPendingLeadEdits(cloudLeads);
       rebuildCitas(); // Restaurado para garantizar que nunca quede vacía
       if(currentTab === 'leads') renderLeadsBody(leads);
       if(currentTab === 'citas') renderCitas();
@@ -11248,7 +11250,93 @@ function toast(msg,type='success'){
   setTimeout(()=>t.remove(), 3000);
 }
 
-async function syncSheets(lead){
+function getPendingLeadEdits() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('icde_leads_pending_edits') || '{}');
+    if (!raw || typeof raw !== 'object') return {};
+    const cutoff = Date.now() - 10 * 60 * 1000;
+    const cleaned = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (!v || typeof v !== 'object') continue;
+      const ts = new Date(v._localEditedAt || v.updatedAt || 0).getTime();
+      if (ts > cutoff) cleaned[k] = v;
+    }
+    return cleaned;
+  } catch (e) { return {}; }
+}
+
+function savePendingLeadEdit(lead) {
+  if (!lead || !lead.id) return;
+  try {
+    const pending = getPendingLeadEdits();
+    pending[String(lead.id).trim()] = JSON.parse(JSON.stringify(lead));
+    localStorage.setItem('icde_leads_pending_edits', JSON.stringify(pending));
+  } catch (e) {}
+}
+
+function applyPendingLeadEdits(cloudLeads, opts = {}) {
+  const pending = getPendingLeadEdits();
+  const keys = Object.keys(pending);
+  if (!keys.length) return cloudLeads;
+
+  const matchedKeys = new Set();
+  const toRetry = [];
+
+  const merged = cloudLeads.map(n => {
+    const nid = String(n.id || '').trim();
+    const nPhone = String(n.celular || '').replace(/\D/g, '');
+    let matchKey = pending[nid] ? nid : null;
+    if (!matchKey && nPhone) {
+      matchKey = keys.find(k => {
+        const p = pending[k];
+        const pPhone = String((p && p.celular) || '').replace(/\D/g, '');
+        return pPhone && (pPhone === nPhone || (pPhone.length >= 10 && nPhone.length >= 10 && pPhone.slice(-10) === nPhone.slice(-10)));
+      }) || null;
+    }
+    if (!matchKey) return n;
+    matchedKeys.add(matchKey);
+    const p = pending[matchKey];
+    const pFecha = new Date(p._localEditedAt || p.updatedAt || 0).getTime();
+    const cloudFecha = new Date(n['Fecha Actualización'] || n.fecha || 0).getTime();
+    if (pFecha > cloudFecha) {
+      const fields = ['nombre', 'celular', 'tipo', 'estado', 'etiqueta', 'notas', 'frecuencia', 'maxPorEnvio', 'nombreInmobiliaria', 'nombreAgente', 'metodoPago', 'propEtapas', 'visitas', 'propsEnviadas', 'propsFiltradas', 'proximosEnvios', 'historialEnvios', 'filtros', 'updatedAt', 'Fecha Actualización', '_localEditedAt'];
+      for (const f of fields) {
+        if (p[f] !== undefined) n[f] = p[f];
+      }
+      toRetry.push(n);
+    } else {
+      delete pending[matchKey];
+    }
+    return n;
+  });
+
+  const deletedIds = typeof getDeletedLeadIds === 'function' ? getDeletedLeadIds() : new Set();
+  const deletedPhones = typeof getDeletedLeadPhones === 'function' ? getDeletedLeadPhones() : new Set();
+
+  for (const k of keys) {
+    if (matchedKeys.has(k)) continue;
+    const p = pending[k];
+    if (!p) { delete pending[k]; continue; }
+    const pcel = String(p.celular || '').replace(/\D/g, '');
+    if (deletedIds.has(k) || (pcel && (deletedPhones.has(pcel) || (pcel.length >= 10 && deletedPhones.has(pcel.slice(-10)))))) {
+      delete pending[k];
+      continue;
+    }
+    merged.push(p);
+    toRetry.push(p);
+  }
+
+  try { localStorage.setItem('icde_leads_pending_edits', JSON.stringify(pending)); } catch (e) {}
+
+  if (!opts.skipRetry && toRetry.length && typeof syncSheets === 'function') {
+    setTimeout(() => {
+      toRetry.forEach(l => syncSheets(l, { isRetry: true }));
+    }, 300);
+  }
+  return merged;
+}
+
+async function syncSheets(lead, opts = {}){
   if(!CRM_SCRIPT_URL || !lead) return;
   const deletedIds = getDeletedLeadIds();
   const deletedPhones = getDeletedLeadPhones();
@@ -11257,18 +11345,27 @@ async function syncSheets(lead){
   if (lid && deletedIds.has(lid)) return;
   if (lcel && (deletedPhones.has(lcel) || (lcel.length >= 10 && deletedPhones.has(lcel.slice(-10))))) return;
   // Registrar fecha de última modificación alineada con la columna Fecha Actualización de Drive
-  const nowIso = new Date().toISOString();
-  lead.updatedAt = nowIso;
-  lead['Fecha Actualización'] = nowIso;
+  if (!opts.isRetry) {
+    const nowIso = new Date().toISOString();
+    lead.updatedAt = nowIso;
+    lead['Fecha Actualización'] = nowIso;
+    lead._localEditedAt = nowIso;
+  }
+  // Respaldar en localStorage para que no se pierdan cambios si se recarga la página antes de que Drive termine de guardar
+  savePendingLeadEdit(lead);
   // Bloquear autoSync por 30 segundos — Apps Script puede tardar hasta 20-25s en procesar
   pendingWriteUntil = Date.now() + 30000;
   try { 
-    await fetch(CRM_SCRIPT_URL,{
-      method:'POST',
-      
-      body:JSON.stringify({action:'saveLead',lead:JSON.stringify(lead)})
-    }); 
-  } catch(e){} 
+    const payload = JSON.stringify({action:'saveLead',lead:JSON.stringify(lead)});
+    const fetchOpts = { method:'POST', body: payload };
+    if (payload.length < 60000) fetchOpts.keepalive = true;
+    const res = await fetch(CRM_SCRIPT_URL, fetchOpts);
+    if (!res.ok) {
+      console.warn('Error HTTP guardando lead en Drive:', res.status);
+    }
+  } catch(e){
+    console.warn('Error de red guardando lead en Drive (respaldado localmente):', e);
+  } 
 }
 
 async function syncCita(cita){
