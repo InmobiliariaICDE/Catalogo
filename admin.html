@@ -7448,6 +7448,8 @@ async function cargarLeads(){
 
 function normalizarIdsLeads(data) {
   const seen = new Map(); // phone -> lead (deduplicar en memoria)
+  const deletedIds = typeof getDeletedLeadIds === 'function' ? getDeletedLeadIds() : new Set();
+  const deletedPhones = typeof getDeletedLeadPhones === 'function' ? getDeletedLeadPhones() : new Set();
   return data.map(l => {
     let lead = {};
     const rawJson = l.Full_JSON || l.full_json || l.FullJSON;
@@ -7517,7 +7519,9 @@ function normalizarIdsLeads(data) {
     return lead;
   }).filter(l => {
     if(!l.id) return false;
+    if(deletedIds.has(String(l.id).trim())) return false;
     const phone = String(l.celular||'').replace(/\D/g,'');
+    if(phone && (deletedPhones.has(phone) || (phone.length >= 10 && deletedPhones.has(phone.slice(-10))))) return false;
     if(phone && seen.has(phone)) return false; // duplicado por teléfono
     if(phone) seen.set(phone, true);
     return true;
@@ -7530,6 +7534,7 @@ function normalizarIdsLeads(data) {
 function asegurarLeadsParaCitasExistentes() {
   if (typeof citas === 'undefined' || !Array.isArray(citas) || typeof leads === 'undefined' || !Array.isArray(leads)) return;
 
+  const deletedPhones = typeof getDeletedLeadPhones === 'function' ? getDeletedLeadPhones() : new Set();
   let leadsActualizados = false;
 
   citas.forEach(c => {
@@ -7537,6 +7542,7 @@ function asegurarLeadsParaCitasExistentes() {
     const clienteName = String(c.cliente || '').trim();
     const celularNum = String(c.celular || '').replace(/\D/g, '');
     if (!clienteName && !celularNum) return;
+    if (celularNum && (deletedPhones.has(celularNum) || (celularNum.length >= 10 && deletedPhones.has(celularNum.slice(-10))))) return;
 
     let lead = null;
 
@@ -10351,6 +10357,19 @@ async function eliminarLead(id){
     idsABorrar.forEach(idItem => marcarLeadEliminadoLocal(idItem, celularABorrar));
   }
 
+  // Limpiar cualquier edición pendiente de este lead en localStorage para que no resucite al recargar
+  try {
+    const pending = getPendingLeadEdits();
+    let changedPending = false;
+    idsABorrar.forEach(idItem => {
+      if (pending[String(idItem).trim()]) { delete pending[String(idItem).trim()]; changedPending = true; }
+    });
+    if (changedPending) localStorage.setItem('icde_leads_pending_edits', JSON.stringify(pending));
+  } catch (e) {}
+
+  // Bloquear autoSync temporalmente mientras Apps Script procesa la eliminación
+  pendingWriteUntil = Date.now() + 30000;
+
   // Eliminar localmente primero (por ID y por teléfono celular para barrer duplicados locales)
   leads = leads.filter(l => {
     if (String(l.id) === String(id)) return false;
@@ -10374,7 +10393,7 @@ async function eliminarLead(id){
         url += '&t=' + Date.now();
         
         console.log('[eliminarLead] Ejecutando fetch de eliminación en la nube:', url);
-        await fetch(url, { });
+        await fetch(url, { keepalive: true });
         console.log('[eliminarLead] Fetch de eliminación en la nube completado (no-cors).');
         toast('Eliminado de la nube ✓', 'success');
       } catch(e) {
