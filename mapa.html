@@ -2032,9 +2032,41 @@ function cargarInfoBarrioJSONP(barrioName) {
             return html;
         }
 
+        function parseAreaLoteValor(item) {
+            const raw = obtenerAreaLote(item);
+            if (!raw) return -1;
+            let s = String(raw).replace(/[^\d.,]/g, '');
+            if (!s) return -1;
+            if (s.includes('.') && s.includes(',')) {
+                s = s.replace(/\./g, '').replace(',', '.');
+            } else if (s.includes(',')) {
+                s = s.replace(',', '.');
+            } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+                s = s.replace(/\./g, '');
+            }
+            const n = parseFloat(s);
+            return isNaN(n) ? -1 : n;
+        }
+
+        function ordenarInmueblesMapa(lista, sortKey) {
+            if (!lista || !lista.length) return lista;
+            if (sortKey === 'mayorPrecio') {
+                lista.sort((a, b) => (Number(String(b.Precio||'').replace(/[^\d]/g,''))||0) - (Number(String(a.Precio||'').replace(/[^\d]/g,''))||0));
+            } else if (sortKey === 'menorPrecio') {
+                lista.sort((a, b) => (Number(String(a.Precio||'').replace(/[^\d]/g,''))||0) - (Number(String(b.Precio||'').replace(/[^\d]/g,''))||0));
+            } else if (sortKey === 'mayorArea') {
+                lista.sort((a, b) => parseAreaLoteValor(b) - parseAreaLoteValor(a));
+            } else if (sortKey === 'mejorRentabilidad') {
+                const conv = v => { const m = typeof v==='string'?v.match(/(\d+)/):null; return m?parseInt(m[1]):Infinity; };
+                lista.sort((a, b) => conv(a.RetornoInversion) - conv(b.RetornoInversion));
+            }
+            return lista;
+        }
+
         const MAPA_SORT_LABELS = {
             mayorPrecio: 'Mayor precio',
             menorPrecio: 'Menor precio',
+            mayorArea: 'Mayor área',
             mejorRentabilidad: 'Mayor rentabilidad'
         };
 
@@ -2088,29 +2120,11 @@ function cargarInfoBarrioJSONP(barrioName) {
             let currentSortMob = getSavedMapaSort();
 
             function aplicarOrdenamientoDesk(lista) {
-                if (!lista || !lista.length) return lista;
-                if (currentSortDesk === 'mayorPrecio') {
-                    lista.sort((a, b) => (Number(String(b.Precio||'').replace(/[^\d]/g,''))||0) - (Number(String(a.Precio||'').replace(/[^\d]/g,''))||0));
-                } else if (currentSortDesk === 'menorPrecio') {
-                    lista.sort((a, b) => (Number(String(a.Precio||'').replace(/[^\d]/g,''))||0) - (Number(String(b.Precio||'').replace(/[^\d]/g,''))||0));
-                } else if (currentSortDesk === 'mejorRentabilidad') {
-                    const conv = v => { const m = typeof v==='string'?v.match(/(\d+)/):null; return m?parseInt(m[1]):Infinity; };
-                    lista.sort((a, b) => conv(a.RetornoInversion) - conv(b.RetornoInversion));
-                }
-                return lista;
+                return ordenarInmueblesMapa(lista, currentSortDesk);
             }
 
             function aplicarOrdenamientoMob(lista) {
-                if (!lista || !lista.length) return lista;
-                if (currentSortMob === 'mayorPrecio') {
-                    lista.sort((a, b) => (Number(String(b.Precio||'').replace(/[^\d]/g,''))||0) - (Number(String(a.Precio||'').replace(/[^\d]/g,''))||0));
-                } else if (currentSortMob === 'menorPrecio') {
-                    lista.sort((a, b) => (Number(String(a.Precio||'').replace(/[^\d]/g,''))||0) - (Number(String(b.Precio||'').replace(/[^\d]/g,''))||0));
-                } else if (currentSortMob === 'mejorRentabilidad') {
-                    const conv = v => { const m = typeof v==='string'?v.match(/(\d+)/):null; return m?parseInt(m[1]):Infinity; };
-                    lista.sort((a, b) => conv(a.RetornoInversion) - conv(b.RetornoInversion));
-                }
-                return lista;
+                return ordenarInmueblesMapa(lista, currentSortMob);
             }
 
             function renderMobilePage(shouldScroll = false) {
@@ -2373,6 +2387,7 @@ function cargarInfoBarrioJSONP(barrioName) {
     <ul class="sort-dropdown" id="sortDropdownMob">
       <li data-val="mayorPrecio"${currentSortMob === 'mayorPrecio' ? ' class="selected"' : ''}>Mayor precio</li>
       <li data-val="menorPrecio"${currentSortMob === 'menorPrecio' ? ' class="selected"' : ''}>Menor precio</li>
+      <li data-val="mayorArea"${currentSortMob === 'mayorArea' ? ' class="selected"' : ''}>Mayor área</li>
       <li data-val="mejorRentabilidad"${currentSortMob === 'mejorRentabilidad' ? ' class="selected"' : ''}>Mayor rentabilidad</li>
     </ul>
   </div>
@@ -2618,6 +2633,7 @@ function cargarInfoBarrioJSONP(barrioName) {
     <ul class="sort-dropdown" id="sortDropdownDesk">
       <li data-val="mayorPrecio"${currentSortDesk === 'mayorPrecio' ? ' class="selected"' : ''}>Mayor precio</li>
       <li data-val="menorPrecio"${currentSortDesk === 'menorPrecio' ? ' class="selected"' : ''}>Menor precio</li>
+      <li data-val="mayorArea"${currentSortDesk === 'mayorArea' ? ' class="selected"' : ''}>Mayor área</li>
       <li data-val="mejorRentabilidad"${currentSortDesk === 'mejorRentabilidad' ? ' class="selected"' : ''}>Mayor rentabilidad</li>
     </ul>
   </div>
