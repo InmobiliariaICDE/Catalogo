@@ -7267,8 +7267,26 @@ async function autoSyncDrive() {
       }
     }
 
-    // Fuente de verdad 100% Drive. Sin filtros locales.
-    const cloudLeads = normalizarIdsLeads(data).map(l => ({ ...l, fromCloud: true }));
+    // Fuente de verdad 100% Drive. Aplicar mismo filtro de eliminados que cargarLeads().
+    const deletedIds = getDeletedLeadIds();
+    const deletedPhones = getDeletedLeadPhones();
+    const filteredData = data.filter(l => {
+      if (!l) return false;
+      const rawJson = l.Full_JSON || l.full_json || l.FullJSON;
+      let item = l;
+      if (rawJson && typeof rawJson === 'string' && rawJson.trim().startsWith('{')) {
+        try { item = { ...l, ...JSON.parse(rawJson) }; } catch(e){}
+      }
+      const lid = String(item.ID || item.id || '').trim();
+      if (lid && deletedIds.has(lid)) return false;
+      const lcel = String(item.Celular || item.celular || '').replace(/\D/g, '');
+      if (lcel) {
+        if (deletedPhones.has(lcel)) return false;
+        if (lcel.length >= 10 && deletedPhones.has(lcel.slice(-10))) return false;
+      }
+      return true;
+    });
+    const cloudLeads = normalizarIdsLeads(filteredData).map(l => ({ ...l, fromCloud: true }));
 
     // Preservar todos los leads creados localmente que aún no llegaron a la nube
     const localTemps = leads.filter(l => {
@@ -8976,25 +8994,12 @@ function renderLeadsBody(lista){
 
   const getUltimaActividadLead = (l) => {
     if (!l) return 0;
-    let maxT = Math.max(
-      parseLeadTime(l.updatedAt),
-      parseLeadTime(l._localEditedAt),
-      parseLeadTime(l['Fecha Actualización']),
-      parseLeadTime(l.fechaActualizacion),
-      parseLeadTime(l.creadoEn),
-      parseLeadTime(l.fecha)
-    );
-    if (Array.isArray(l.historialEnvios)) {
-      for (const h of l.historialEnvios) {
-        if (h) maxT = Math.max(maxT, parseLeadTime(h.fecha || h.creadoEn));
-      }
+    const fechaDrive = parseLeadTime(l['Fecha Actualización'] || l.fechaActualizacion);
+    const fechaLocal = parseLeadTime(l._localEditedAt || l.updatedAt);
+    if (fechaDrive || fechaLocal) {
+      return Math.max(fechaDrive, fechaLocal);
     }
-    if (Array.isArray(l.visitas)) {
-      for (const v of l.visitas) {
-        if (v) maxT = Math.max(maxT, parseLeadTime(v.updatedAt || v.creadoEn));
-      }
-    }
-    return maxT;
+    return Math.max(parseLeadTime(l.creadoEn), parseLeadTime(l.fecha));
   };
 
   listaFiltrada.sort((a,b) => {
@@ -11251,8 +11256,10 @@ async function syncSheets(lead){
   const lcel = String(lead.celular || '').replace(/\D/g, '');
   if (lid && deletedIds.has(lid)) return;
   if (lcel && (deletedPhones.has(lcel) || (lcel.length >= 10 && deletedPhones.has(lcel.slice(-10))))) return;
-  // Registrar fecha de última modificación para ordenar Etapa 1 por actividad reciente
-  lead.updatedAt = new Date().toISOString();
+  // Registrar fecha de última modificación alineada con la columna Fecha Actualización de Drive
+  const nowIso = new Date().toISOString();
+  lead.updatedAt = nowIso;
+  lead['Fecha Actualización'] = nowIso;
   // Bloquear autoSync por 30 segundos — Apps Script puede tardar hasta 20-25s en procesar
   pendingWriteUntil = Date.now() + 30000;
   try { 
