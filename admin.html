@@ -8960,11 +8960,55 @@ function renderLeadsBody(lista){
     return count;
   };
 
+  const parseLeadTime = (val) => {
+    if (!val) return 0;
+    if (typeof val === 'number') return isFinite(val) ? val : 0;
+    const s = String(val).trim();
+    if (!s) return 0;
+    const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (dmy) {
+      const dt = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]), Number(dmy[4] || 0), Number(dmy[5] || 0), Number(dmy[6] || 0));
+      return isNaN(dt.getTime()) ? 0 : dt.getTime();
+    }
+    const t = new Date(s).getTime();
+    return isNaN(t) ? 0 : t;
+  };
+
+  const getUltimaActividadLead = (l) => {
+    if (!l) return 0;
+    let maxT = Math.max(
+      parseLeadTime(l.updatedAt),
+      parseLeadTime(l._localEditedAt),
+      parseLeadTime(l['Fecha Actualización']),
+      parseLeadTime(l.fechaActualizacion),
+      parseLeadTime(l.creadoEn),
+      parseLeadTime(l.fecha)
+    );
+    if (Array.isArray(l.historialEnvios)) {
+      for (const h of l.historialEnvios) {
+        if (h) maxT = Math.max(maxT, parseLeadTime(h.fecha || h.creadoEn));
+      }
+    }
+    if (Array.isArray(l.visitas)) {
+      for (const v of l.visitas) {
+        if (v) maxT = Math.max(maxT, parseLeadTime(v.updatedAt || v.creadoEn));
+      }
+    }
+    return maxT;
+  };
+
   listaFiltrada.sort((a,b) => {
     // 0. Prioridad Absoluta: Ordenar por Etapa del Proceso (6 > 5 > 4 > 3 > 2 > 1 > 0)
     const stA = typeof obtenerEtapaMaximaLead === 'function' ? obtenerEtapaMaximaLead(a) : 0;
     const stB = typeof obtenerEtapaMaximaLead === 'function' ? obtenerEtapaMaximaLead(b) : 0;
     if (stA !== stB) return stB - stA;
+
+    // 0.5 Etapa 1 (Solicitó visita): más reciente en ingresar o en tener algún cambio primero
+    if (stA <= 1) {
+      const actA = getUltimaActividadLead(a);
+      const actB = getUltimaActividadLead(b);
+      if (actA !== actB) return actB - actA;
+    }
 
     // 1. Primario dentro de la etapa: Ofertas realizadas (Con oferta primero)
     const ofA = getOfertasCount(a);
@@ -11207,6 +11251,8 @@ async function syncSheets(lead){
   const lcel = String(lead.celular || '').replace(/\D/g, '');
   if (lid && deletedIds.has(lid)) return;
   if (lcel && (deletedPhones.has(lcel) || (lcel.length >= 10 && deletedPhones.has(lcel.slice(-10))))) return;
+  // Registrar fecha de última modificación para ordenar Etapa 1 por actividad reciente
+  lead.updatedAt = new Date().toISOString();
   // Bloquear autoSync por 30 segundos — Apps Script puede tardar hasta 20-25s en procesar
   pendingWriteUntil = Date.now() + 30000;
   try { 
