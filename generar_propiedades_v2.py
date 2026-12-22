@@ -331,6 +331,11 @@ def build_html(p: dict, slug: str) -> str:
     if not imagenes:
         imagenes = ["https://i.imgur.com/Pc9M3I8.png"]
     imagen_og = imagenes[0] if imagenes else ""
+    if imagen_og and "lh3.googleusercontent.com" in imagen_og:
+        if re.search(r"=[ws]\d+[^/]*$", imagen_og):
+            imagen_og = re.sub(r"=[ws]\d+[^/]*$", "=w1200-h630-c", imagen_og)
+        else:
+            imagen_og = imagen_og + "=w1200-h630-c"
 
     title      = build_title(p)
     meta_desc  = build_meta_desc(p)
