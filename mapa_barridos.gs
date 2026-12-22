@@ -86,10 +86,116 @@ function saveCoords(codigoOrParams, lat, lng) {
   return { ok: true, success: true, row: rowIndex, codigo: target, lat: String(lat), lng: String(lng) };
 }
 
-/*  AGREGAR UNA SOLA LÍNEA al inicio de tu doGet existente:
+var BARRIDOS_SYNC_SHEET = 'Barridos_Sync';
 
-    if (e && e.parameter && e.parameter.action === 'getMapPoints') return ContentService.createTextOutput(JSON.stringify(leerPuntosBarridos())).setMimeType(ContentService.MimeType.JSON);
+function getBarridosSyncSheet_() {
+  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var sh = ss.getSheetByName(BARRIDOS_SYNC_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(BARRIDOS_SYNC_SHEET);
+    sh.getRange(1, 1, 1, 5).setValues([['id', 'ok', 'updated', 'deleted', 'item_json']]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
 
-    Luego: Implementar > Administrar implementaciones > Editar > Nueva versión > Implementar
+function leerBarridosItems() {
+  var ss = SpreadsheetApp.openById(SHEET_ID);
+  var sh = ss.getSheetByName(BARRIDOS_SYNC_SHEET);
+  if (!sh || sh.getLastRow() < 2) return { ok: true, items: [] };
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues();
+  var items = [];
+  for (var i = 0; i < vals.length; i++) {
+    var raw = vals[i][4];
+    if (!raw) continue;
+    try {
+      var obj = JSON.parse(String(raw));
+      if (obj && obj.id) items.push(obj);
+    } catch (_) {}
+  }
+  return { ok: true, items: items };
+}
+
+function trimItemForSheet_(it) {
+  var json = JSON.stringify(it);
+  if (json.length <= 45000) return json;
+  var clone = JSON.parse(json);
+  if (Array.isArray(clone.photos)) {
+    clone.photos = clone.photos.map(function (p) {
+      if (!p) return p;
+      var c = {};
+      for (var k in p) if (Object.prototype.hasOwnProperty.call(p, k) && k !== 'data') c[k] = p[k];
+      return c;
+    });
+    clone._phTrimmed = 1;
+  }
+  json = JSON.stringify(clone);
+  if (json.length > 48000) {
+    clone.photos = [];
+    clone._phTrimmed = 1;
+    json = JSON.stringify(clone);
+  }
+  return json;
+}
+
+function guardarBarridosItems(itemsList) {
+  if (!Array.isArray(itemsList)) return { ok: false, error: 'items requerido' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = getBarridosSyncSheet_();
+    var lastRow = sh.getLastRow();
+    var vals = lastRow >= 2 ? sh.getRange(2, 1, lastRow - 1, 5).getValues() : [];
+    var byId = {};
+    var byOk = {};
+    for (var r = 0; r < vals.length; r++) {
+      var rowId = String(vals[r][0] || '').trim();
+      var rowOk = String(vals[r][1] || '').trim();
+      if (rowId) byId[rowId] = r;
+      if (rowOk) byOk[rowOk] = r;
+    }
+
+    var saved = 0;
+    for (var i = 0; i < itemsList.length; i++) {
+      var it = itemsList[i];
+      if (!it || !it.id) continue;
+      var idStr = String(it.id).trim();
+      var okStr = it.ok ? String(it.ok).trim() : '';
+      var upd = Number(it.updated) || Date.now();
+      var del = it.deleted ? Number(it.deleted) : (it._perm ? upd : 0);
+      it.updated = upd;
+      if (it._perm && !it.deleted) it.deleted = upd;
+
+      var idx = Object.prototype.hasOwnProperty.call(byId, idStr) ? byId[idStr] : (okStr && Object.prototype.hasOwnProperty.call(byOk, okStr) ? byOk[okStr] : -1);
+      if (idx >= 0) {
+        var curUpd = Number(vals[idx][2]) || 0;
+        if (upd < curUpd) continue;
+        // Conservar el id original de la nube si coincidió por ok para evitar duplicados
+        var existingId = String(vals[idx][0] || '').trim();
+        if (existingId && existingId !== idStr) it.id = existingId;
+        var rowArr = [it.id, okStr, upd, del, trimItemForSheet_(it)];
+        sh.getRange(idx + 2, 1, 1, 5).setValues([rowArr]);
+        vals[idx] = rowArr;
+        byId[String(it.id).trim()] = idx;
+      } else {
+        var newRow = [idStr, okStr, upd, del, trimItemForSheet_(it)];
+        sh.appendRow(newRow);
+        var newIdx = vals.length;
+        vals.push(newRow);
+        byId[idStr] = newIdx;
+        if (okStr) byOk[okStr] = newIdx;
+      }
+      saved++;
+    }
+    return { ok: true, saved: saved };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/*  doGet y doPost en ExtractorFotos.gs ya incluyen:
+    - action=getMapPoints / getBarridosItems
+    - action=saveBarridosItems
+    Al actualizar código en Apps Script: Implementar > Administrar implementaciones > Editar > Nueva versión > Implementar
     (la URL /exec no cambia).
 */

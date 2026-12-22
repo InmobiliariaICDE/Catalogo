@@ -841,6 +841,8 @@ var DOMINIO = 'https://icdeinmobiliaria.com';
  
 function doGet(e) {
   if (e && e.parameter && e.parameter.action === 'getData') return ContentService.createTextOutput(JSON.stringify(leerPropiedades())).setMimeType(ContentService.MimeType.JSON);
+  if (e && e.parameter && e.parameter.action === 'getMapPoints') return ContentService.createTextOutput(JSON.stringify(leerPuntosBarridos())).setMimeType(ContentService.MimeType.JSON);
+  if (e && e.parameter && e.parameter.action === 'getBarridosItems') return ContentService.createTextOutput(JSON.stringify(leerBarridosItems())).setMimeType(ContentService.MimeType.JSON);
   if (e && e.parameter && e.parameter.action === 'sitemap') return ContentService.createTextOutput(construirSitemapXML()).setMimeType(ContentService.MimeType.XML);
   return HtmlService.createHtmlOutputFromFile('prueba estilos').setTitle('ICDE - Negocios inmobiliarios');
 }
@@ -866,6 +868,11 @@ function doPost(e) {
     
     if (action === 'batchSaveCoords' && params) {
       var res = batchSaveCoords(params.coords);
+      return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
+    }
+    
+    if (action === 'saveBarridosItems' && params) {
+      var res = guardarBarridosItems(params.items);
       return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
     }
     
