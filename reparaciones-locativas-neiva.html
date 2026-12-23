@@ -374,9 +374,13 @@ footer > *{position:relative;z-index:1}
 
 <section class="pain-sec reveal">
   <div class="pain-inner">
-    <div class="pain-img-wrap">
-      <img src="imagenes/filtracion_humedad.png" alt="Daños por filtraciones y humedad en apartamento en Neiva" loading="lazy"/>
-      <div class="pain-img-badge">&#9888; Realidad de miles de propietarios</div>
+    <div class="pain-img-wrap ba-wrap" id="baFiltracion" aria-label="Comparador interactivo de antes y después de impermeabilización y reparación">
+      <img class="ba-after" src="imagenes/filtracion_despues.jpg?v=1" alt="Después: techo impermeabilizado, paredes limpias y propietaria feliz con ICDE" loading="lazy"/>
+      <img class="ba-before" src="imagenes/filtracion_antes.jpg?v=1" alt="Antes: daños por filtraciones, moho y humedad en apartamento en Neiva" loading="lazy"/>
+      <span class="ba-label ba-label-before">Antes</span>
+      <span class="ba-label ba-label-after">Después</span>
+      <div class="ba-divider" aria-hidden="true"><div class="ba-handle">&#8249;&nbsp;&#8250;</div></div>
+      <div class="pain-img-badge">&#8596; Mueve el mouse para ver antes y después</div>
     </div>
     <div class="pain-text">
       <h2>¿Ves manchas en el techo?<br/><em>Cada hora que pasa, el daño es mayor.</em></h2>
@@ -617,9 +621,7 @@ document.querySelectorAll('.reveal').forEach(function(el){revObs.observe(el)});
 })();
 function initMapaICDE(){var ub={lat:2.9462963,lng:-75.2910909};var map=new google.maps.Map(document.getElementById('mapaCutom'),{zoom:15,center:ub,disableDefaultUI:true,mapTypeId:google.maps.MapTypeId.ROADMAP,zoomControl:true});class PinICDE extends google.maps.OverlayView{constructor(p){super();this.position=p;this.div=null}onAdd(){var d=document.createElement('div');d.style.cssText='position:absolute;width:52px;height:64px;cursor:pointer;transform:translate(-50%,-100%);';d.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="52" height="64" viewBox="0 0 52 64" style="filter:drop-shadow(0 3px 6px rgba(0,0,0,.5));display:block;"><path d="M26 0C12 0 0 12 0 26c0 18 26 38 26 38S52 44 52 26C52 12 40 0 26 0z" fill="#0d0b08" stroke="#d4a84b" stroke-width="1.8"/><circle cx="26" cy="24" r="15" fill="#0d0b08"/></svg><img src="https://i.imgur.com/YbnRomr.png" style="position:absolute;top:9px;left:50%;transform:translateX(-50%);width:30px;height:30px;object-fit:contain;" alt="ICDE"/>';this.div=d;this.getPanes().overlayMouseTarget.appendChild(d)}draw(){var p=this.getProjection().fromLatLngToDivPixel(this.position);if(p&&this.div){this.div.style.left=p.x+'px';this.div.style.top=p.y+'px'}}onRemove(){if(this.div){this.div.parentNode.removeChild(this.div);this.div=null}}}new PinICDE(ub).setMap(map)}
 (function(){var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key=AIzaSyDoeGgX0VRgHY1wXjm4Z0SPZp9R4EBkUF0&callback=initMapaICDE&loading=async';s.async=true;s.defer=true;document.head.appendChild(s)})();
-(function(){
-  var ba=document.getElementById('baRemodel');
-  if(!ba)return;
+document.querySelectorAll('.ba-wrap').forEach(function(ba){
   var lbB=ba.querySelector('.ba-label-before'),lbA=ba.querySelector('.ba-label-after'),dragging=false;
   function setPos(clientX){
     var r=ba.getBoundingClientRect();
@@ -634,7 +636,7 @@ function initMapaICDE(){var ub={lat:2.9462963,lng:-75.2910909};var map=new googl
   window.addEventListener('pointerup',function(){dragging=false});
   ba.addEventListener('touchstart',function(e){if(e.touches&&e.touches[0])setPos(e.touches[0].clientX)},{passive:true});
   ba.addEventListener('touchmove',function(e){if(e.touches&&e.touches[0])setPos(e.touches[0].clientX)},{passive:true});
-})();
+});
 </script>
 </body>
 </html>
