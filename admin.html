@@ -11429,6 +11429,18 @@ async function syncProperty(prop) {
 
 // Guarda Latitud/Longitud directamente en la hoja del catálogo maestro
 window.addEventListener('message', ev => {
+  if (ev.data && ev.data.type === 'barridosReady') {
+    document.querySelectorAll('iframe[id^="iframeBarridos_"]').forEach(ifr => {
+      if (ifr.contentWindow === ev.source) ifr.dataset.barridosReady = '1';
+    });
+    if (window._pendingPlacePropOnMap && ev.source) {
+      try {
+        ev.source.postMessage({ type: 'placePropOnMap', prop: window._pendingPlacePropOnMap }, '*');
+        window._pendingPlacePropOnMap = null;
+      } catch (_) {}
+    }
+    return;
+  }
   if (!ev.data || ev.data.type !== 'coordsUpdated') return;
   const cod = String(ev.data.codigo || '').trim();
   const lat = String(ev.data.lat || '').trim();
@@ -21205,7 +21217,10 @@ function _activarModoAgregarMapaDirecto() {
                 </div>
               </div>
             </div>
-            <div id="mpMapaError" style="display:none; color:var(--muted); font-size:12px; margin-top:8px; text-align:center;">Coordenadas no disponibles para este inmueble</div>
+            <div id="mpMapaError" style="display:none; color:var(--muted); font-size:12px; margin-top:8px; text-align:center;">
+              <div>Coordenadas no disponibles para este inmueble</div>
+              <button type="button" id="btnAgregarEnMapa" style="display:none; margin:10px auto 0; padding:9px 16px; border-radius:10px; border:1px solid rgba(212,168,75,0.55); background:linear-gradient(135deg,#0f766e,#115e59); color:#fff; font-weight:700; font-size:13px; cursor:pointer; align-items:center; gap:6px; box-shadow:0 3px 10px rgba(0,0,0,0.3);">📍 Agregar en el mapa</button>
+            </div>
           </div>
         </div>
       </div>
@@ -21501,6 +21516,7 @@ function abrirModalProp(codigoOrProp){
     document.getElementById('modalPropOverlay').appendChild(banner);
   }
   banner.style.display = isPreview ? 'block' : 'none';
+  window._mpIsPreview = isPreview;
   
   document.getElementById('modalPropOverlay').classList.add('active');
 
@@ -21510,9 +21526,42 @@ function abrirModalProp(codigoOrProp){
   }, 300); // Esperar a que el modal sea visible
 }
 
+function ubicarPropiedadEnMapaCatalogo(p) {
+  if (!p || !p['Código']) return;
+  window._pendingPlacePropOnMap = p;
+  cerrarModalProp();
+  const openCatalogMapAndPlace = () => {
+    const toggle = document.getElementById('btnToggleMapa_nl');
+    const cont = document.getElementById('mapaContenedor_nl');
+    if (toggle && !toggle.checked) {
+      toggle.checked = true;
+      toggleMapa('nl');
+    } else if (cont) {
+      cont.classList.add('open');
+    }
+    if (cont) cont.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const ifr = document.getElementById('iframeBarridos_nl');
+    if (ifr && ifr.contentWindow && ifr.dataset.barridosReady === '1') {
+      try {
+        ifr.contentWindow.postMessage({ type: 'placePropOnMap', prop: window._pendingPlacePropOnMap }, '*');
+        window._pendingPlacePropOnMap = null;
+      } catch (_) {}
+    }
+    toast(`Haz clic en el mapa del catálogo para ubicar Cód. ${p['Código']}`, 'info');
+  };
+  if (typeof currentTab !== 'undefined' && currentTab !== 'nuevo') {
+    showTab('nuevo');
+    setTimeout(openCatalogMapAndPlace, 90);
+  } else {
+    openCatalogMapAndPlace();
+  }
+}
+
 function initMpMapa(p) {
   const container = document.getElementById('mpMapa');
   const errorMsg = document.getElementById('mpMapaError');
+  const btnAgregar = document.getElementById('btnAgregarEnMapa');
+  const svThumb = document.getElementById('mpStreetViewThumb');
   if(!container) return;
 
   let lat = parseFloat(String(p['Latitud'] || p['Lat'] || '').replace(',','.'));
@@ -21520,12 +21569,22 @@ function initMpMapa(p) {
 
   if(isNaN(lat) || isNaN(lng) || lat === 0) {
     container.style.display = 'none';
+    if(svThumb) svThumb.style.display = 'none';
     if(errorMsg) errorMsg.style.display = 'block';
+    if(btnAgregar) {
+      if (!window._mpIsPreview && p && p['Código']) {
+        btnAgregar.style.display = 'inline-flex';
+        btnAgregar.onclick = () => ubicarPropiedadEnMapaCatalogo(p);
+      } else {
+        btnAgregar.style.display = 'none';
+      }
+    }
     return;
   }
 
   container.style.display = 'block';
   if(errorMsg) errorMsg.style.display = 'none';
+  if(btnAgregar) btnAgregar.style.display = 'none';
 
   if(!mpMapaInstance) {
     mpMapaInstance = L.map('mpMapa', { zoomControl: false }).setView([lat, lng], 16);
