@@ -7883,6 +7883,7 @@ font-weight: 500;
                     Ordenar por ▾
                 </div>
                 <ul id="sortOptions" class="sort-options hidden">
+                    <li data-value="recientes">Recién agregadas</li>
                     <li data-value="destacadas">Exclusivas</li>
                     <li data-value="menorPrecio">Menor precio</li>
                     <li data-value="mayorPrecio">Mayor precio</li>
@@ -10352,7 +10353,7 @@ font-weight: 500;
                     let todosConjuntos = [];
                     const choiceInstances = {};
                     let primeraCarga = true; // Para controlar el primer renderizado de tarjetas
-                    let criterioOrden = "";  // "" | "menorPrecio" | "mayorPrecio" | "rentabilidad" | "mayorArea" | "permutas"
+                    let criterioOrden = "";  // "" | "recientes" | "destacadas" | "menorPrecio" | "mayorPrecio" | "rentabilidad" | "mayorArea" | "permutas"
 
                     // ─────────────────────────────────────────────────
                     // 2. Función para cargar datos desde tu API
@@ -10429,7 +10430,7 @@ font-weight: 500;
                                     criterioOrden = val;
                                     const sortToggle = document.getElementById('sortToggle');
                                     if (sortToggle) {
-                                        const options = { 'menorPrecio': 'Menor precio', 'mayorPrecio': 'Mayor precio', 'rentabilidad': 'Mayor rentabilidad', 'mayorArea': 'Mayor área', 'destacadas': 'Exclusivas', 'permutas': 'Permutas' };
+                                        const options = { 'recientes': 'Recién agregadas', 'menorPrecio': 'Menor precio', 'mayorPrecio': 'Mayor precio', 'rentabilidad': 'Mayor rentabilidad', 'mayorArea': 'Mayor área', 'destacadas': 'Exclusivas', 'permutas': 'Permutas' };
                                         if (options[val]) sortToggle.textContent = options[val] + ' ▼';
                                     }
                                 } else if (filtroKey === 'Buscar') {
@@ -10671,7 +10672,60 @@ font-weight: 500;
                     // ─────────────────────────────────────────────────
                     //  Función para ordenar lista
                     // ─────────────────────────────────────────────────
+                    function parseFechaIngreso(val) {
+                        const s = String(val == null ? "" : val).trim();
+                        if (!s) return -1;
+                        // Formato DD/MM/YYYY, D/M/YY, DD-MM-YYYY o DD.MM.YYYY (con hora opcional)
+                        let m = s.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})(?:\s.*)?$/);
+                        if (m) {
+                            const dia = parseInt(m[1], 10);
+                            const mes = parseInt(m[2], 10);
+                            let anio = parseInt(m[3], 10);
+                            if (anio < 100) anio += 2000;
+                            if (mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31 && anio >= 2000) {
+                                const dt = new Date(anio, mes - 1, dia);
+                                if (dt.getFullYear() === anio && dt.getMonth() === mes - 1 && dt.getDate() === dia) {
+                                    return dt.getTime();
+                                }
+                            }
+                            return -1;
+                        }
+                        // Formato ISO YYYY-MM-DD (con o sin hora)
+                        m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s].*)?$/);
+                        if (m) {
+                            const anio = parseInt(m[1], 10);
+                            const mes = parseInt(m[2], 10);
+                            const dia = parseInt(m[3], 10);
+                            if (mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31 && anio >= 2000) {
+                                const dt = new Date(anio, mes - 1, dia);
+                                if (dt.getFullYear() === anio && dt.getMonth() === mes - 1 && dt.getDate() === dia) {
+                                    return dt.getTime();
+                                }
+                            }
+                            return -1;
+                        }
+                        // Objeto Date serializado por Apps Script o ISO completo
+                        if (/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|lun|mar|mié|mie|jue|vie|sáb|sab|dom)\s/i.test(s) || /^\d{4}-\d{2}-\d{2}T/.test(s)) {
+                            const ts = Date.parse(s);
+                            return isNaN(ts) ? -1 : ts;
+                        }
+                        return -1;
+                    }
+
                     function ordenarLista(lista) {
+                        if (criterioOrden === "recientes") {
+                            return lista.sort((a, b) => {
+                                const fa = parseFechaIngreso(a["Fecha de ingreso"] ?? a["Fecha ingreso"]);
+                                const fb = parseFechaIngreso(b["Fecha de ingreso"] ?? b["Fecha ingreso"]);
+                                if (fa !== -1 || fb !== -1) {
+                                    if (fa === -1) return 1;
+                                    if (fb === -1) return -1;
+                                    if (fb !== fa) return fb - fa;
+                                    return (Number(b['_sheetOrder']) || 0) - (Number(a['_sheetOrder']) || 0);
+                                }
+                                return (Number(a['_sheetOrder']) || 9999) - (Number(b['_sheetOrder']) || 9999);
+                            });
+                        }
                         if (criterioOrden === "destacadas") {
                             // Solo propiedades destacadas, ordenadas de mayor a menor precio
                             return lista
